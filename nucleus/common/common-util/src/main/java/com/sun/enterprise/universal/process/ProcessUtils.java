@@ -41,6 +41,8 @@
 package com.sun.enterprise.universal.process;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.lang.management.ManagementFactory;
 
 import com.sun.enterprise.universal.io.*;
@@ -58,9 +60,9 @@ import static com.sun.enterprise.util.StringUtils.ok;
  * @author bnevins
  */
 public final class ProcessUtils {
-    static final File jpsExe;
+    static final Path jpsExe;
     static final String jpsName;
-    static final File jstackExe;
+    static final Path jstackExe;
     static final String jstackName;
 
     private ProcessUtils() {
@@ -82,16 +84,16 @@ public final class ProcessUtils {
 
     /**
      * Look for <strong>name</strong> in the Path. If it is found and if it is
-     * executable then return a File object pointing to it. Otherwise return nu
+     * executable then return a Path object pointing to it. Otherwise return nu
      *
      * @param name the name of the file with no path
-     * @return the File object or null
+     * @return the Path object or null
      */
-    public static File getExe(String name) {
+    public static Path getExe(String name) {
         for (String path : paths) {
-            File f = new File(path + "/" + name);
+            Path f = Path.of(path, name);
 
-            if (f.canExecute()) {
+            if (Files.isExecutable(f)) {
                 return SmartFile.sanitize(f);
             }
         }
@@ -272,7 +274,7 @@ public final class ProcessUtils {
         }
 
         if (ok(tempPaths))
-            paths = tempPaths.split(File.pathSeparator);
+            paths = tempPaths.split(System.getProperty("path.separator"));
         else
             paths = new String[0];
 
@@ -291,24 +293,24 @@ public final class ProcessUtils {
 
         final String javaroot = System.getProperty("java.home");
         final String relpath = "/bin";
-        final File fhere1 = new File(javaroot + relpath + "/" + jpsName);
-        final File fhere2 = new File(javaroot + relpath + "/" + jstackName);
-        File fthere1 = new File(javaroot + "/.." + relpath + "/" + jpsName);
-        File fthere2 = new File(javaroot + "/.." + relpath + "/" + jstackName);
+        final Path fhere1 = Path.of(javaroot + relpath + "/" + jpsName);
+        final Path fhere2 = Path.of(javaroot + relpath + "/" + jstackName);
+        Path fthere1 = Path.of(javaroot + "/.." + relpath + "/" + jpsName);
+        Path fthere2 = Path.of(javaroot + "/.." + relpath + "/" + jstackName);
 
-        if (fhere1.isFile()) {
+        if (Files.isRegularFile(fhere1)) {
             jpsExe = SmartFile.sanitize(fhere1);
         }
-        else if (fthere1.isFile()) {
+        else if (Files.isRegularFile(fthere1)) {
             jpsExe = SmartFile.sanitize(fthere1);
         }
         else {
             jpsExe = null;
         }
-        if (fhere2.isFile()) {
+        if (Files.isRegularFile(fhere2)) {
             jstackExe = SmartFile.sanitize(fhere2);
         }
-        else if (fthere2.isFile()) {
+        else if (Files.isRegularFile(fthere2)) {
             jstackExe = SmartFile.sanitize(fthere2);
         }
         else {

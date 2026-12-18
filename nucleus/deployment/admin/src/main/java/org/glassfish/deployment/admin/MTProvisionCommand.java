@@ -175,7 +175,7 @@ public class MTProvisionCommand implements AdminCommand, AdminCommandSecurity.Ac
 
             deploymentContext.setTenant(tenant, appname);
 
-            expandCustomizationJar(deploymentContext.getTenantDir());
+            expandCustomizationJar(deploymentContext.getTenantDir().toFile());
             deployment.deploy(deploymentContext);
 
             deployment.registerTenantWithAppInDomainXML(appname, deploymentContext);

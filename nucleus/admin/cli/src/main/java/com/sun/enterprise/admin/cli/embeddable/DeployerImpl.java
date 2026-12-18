@@ -45,6 +45,7 @@ import com.sun.enterprise.util.io.FileUtils;
 import fish.payara.deployment.util.URIUtils;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import org.glassfish.admin.payload.PayloadFilesManager;
 import org.glassfish.admin.payload.PayloadImpl;
 import org.glassfish.api.ActionReport;
@@ -123,8 +124,8 @@ public class DeployerImpl implements Deployer {
             // set outputbound payload if --retrieve option is specified.
             Payload.Outbound outboundPayload = null;
             String retrieveOpt = commandParams.getOne("retrieve");
-            File retrieve = retrieveOpt != null ? new File(retrieveOpt) : null;
-            if (retrieve != null && retrieve.exists()) {
+            Path retrieve = retrieveOpt != null ? Path.of(retrieveOpt) : null;
+            if (retrieve != null && Files.exists(retrieve)) {
                 outboundPayload = PayloadImpl.Outbound.newInstance();
                 inv.outbound(outboundPayload);
             }
@@ -186,7 +187,7 @@ public class DeployerImpl implements Deployer {
      * @param retrieveDir     Directory where the payload should be extracted to.
      */
     static void extractPayload(Payload.Outbound outboundPayload,
-                                ActionReport actionReport, File retrieveDir) {
+                                ActionReport actionReport, Path retrieveDir) {
         File payloadZip = null;
         OutputStream payloadOutputStream = null;
         InputStream payloadInputStream = null;

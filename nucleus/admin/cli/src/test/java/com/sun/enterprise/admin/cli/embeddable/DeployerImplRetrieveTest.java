@@ -41,10 +41,10 @@
 package com.sun.enterprise.admin.cli.embeddable;
 
 import com.sun.enterprise.admin.report.PlainTextActionReporter;
-import java.io.File;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
 import org.glassfish.admin.payload.PayloadImpl;
 import org.glassfish.api.ActionReport;
@@ -70,29 +70,29 @@ public class DeployerImplRetrieveTest {
 
     @Test
     public void retrievedFileIsExtractedIntoAbsoluteFileXferRoot() throws Exception {
-        final File retrieveDir = tmp.newFolder("retrieve");
+        final Path retrieveDir = tmp.newFolder("retrieve").toPath();
         final PayloadImpl.Outbound payload = PayloadImpl.Outbound.newInstance();
         attachLikeDeployCommand(payload, "myappClient.jar", "client jar content", retrieveDir);
 
         DeployerImpl.extractPayload(payload, newReport(), retrieveDir);
 
-        final File extracted = new File(retrieveDir, "myappClient.jar");
-        assertTrue("retrieved file must be written to the retrieve directory: " + extracted, extracted.isFile());
-        assertEquals("client jar content", new String(Files.readAllBytes(extracted.toPath()), StandardCharsets.UTF_8));
+        final Path extracted = retrieveDir.resolve("myappClient.jar");
+        assertTrue("retrieved file must be written to the retrieve directory: " + extracted, Files.isRegularFile(extracted));
+        assertEquals("client jar content", new String(Files.readAllBytes(extracted), StandardCharsets.UTF_8));
     }
 
     @Test
     public void retrievedFileWithSubdirectoryInItsNameIsExtracted() throws Exception {
-        final File retrieveDir = tmp.newFolder("retrieve-nested");
+        final Path retrieveDir = tmp.newFolder("retrieve-nested").toPath();
         final PayloadImpl.Outbound payload = PayloadImpl.Outbound.newInstance();
         attachLikeDeployCommand(payload, "sub/dir/lib.jar", "nested content", retrieveDir);
 
         DeployerImpl.extractPayload(payload, newReport(), retrieveDir);
 
-        final File extracted = new File(retrieveDir, "sub/dir/lib.jar");
+        final Path extracted = retrieveDir.resolve("sub/dir/lib.jar");
         assertTrue("retrieved file must keep its relative path under the retrieve directory: " + extracted,
-                extracted.isFile());
-        assertEquals("nested content", new String(Files.readAllBytes(extracted.toPath()), StandardCharsets.UTF_8));
+                Files.isRegularFile(extracted));
+        assertEquals("nested content", new String(Files.readAllBytes(extracted), StandardCharsets.UTF_8));
     }
 
     /**
@@ -108,25 +108,25 @@ public class DeployerImplRetrieveTest {
      */
     @Test
     public void fileXferRootOutsideRetrieveDirIsHonouredBecauseExtractionIsUnconfined() throws Exception {
-        final File retrieveDir = tmp.newFolder("retrieve-unconfined");
-        final File elsewhere = tmp.newFolder("elsewhere");
+        final Path retrieveDir = tmp.newFolder("retrieve-unconfined").toPath();
+        final Path elsewhere = tmp.newFolder("elsewhere").toPath();
         final PayloadImpl.Outbound payload = PayloadImpl.Outbound.newInstance();
         attachLikeDeployCommand(payload, "outside.jar", "outside content", elsewhere);
 
         DeployerImpl.extractPayload(payload, newReport(), retrieveDir);
 
-        final File extracted = new File(elsewhere, "outside.jar");
-        assertTrue("extraction must stay unconfined (Perm.unconfined): " + extracted, extracted.isFile());
-        assertEquals("outside content", new String(Files.readAllBytes(extracted.toPath()), StandardCharsets.UTF_8));
+        final Path extracted = elsewhere.resolve("outside.jar");
+        assertTrue("extraction must stay unconfined (Perm.unconfined): " + extracted, Files.isRegularFile(extracted));
+        assertEquals("outside content", new String(Files.readAllBytes(extracted), StandardCharsets.UTF_8));
     }
 
     /** Mirrors how DeployCommand.retrieveArtifacts attaches each artifact. */
     private void attachLikeDeployCommand(final PayloadImpl.Outbound payload, final String partName,
-            final String content, final File retrieveDir) throws Exception {
-        final File source = tmp.newFile();
-        Files.write(source.toPath(), content.getBytes(StandardCharsets.UTF_8));
+            final String content, final Path retrieveDir) throws Exception {
+        final Path source = tmp.newFile().toPath();
+        Files.write(source, content.getBytes(StandardCharsets.UTF_8));
         final Properties props = new Properties();
-        props.setProperty("file-xfer-root", retrieveDir.getAbsolutePath().replace('\\', '/'));
+        props.setProperty("file-xfer-root", retrieveDir.toAbsolutePath().toString().replace('\\', '/'));
         payload.attachFile("application/octet-stream", URI.create(partName), "files", props, source);
     }
 

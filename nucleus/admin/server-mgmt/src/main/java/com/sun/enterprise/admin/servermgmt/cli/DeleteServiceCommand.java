@@ -58,6 +58,7 @@ import com.sun.enterprise.admin.servermgmt.services.PlatformServicesInfo;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import com.sun.enterprise.universal.io.SmartFile;
 import com.sun.enterprise.util.io.ServerDirs;
+import java.nio.file.Path;
 
 
 /**
@@ -131,7 +132,7 @@ public final class DeleteServiceCommand extends CLICommand {
 
             if (programOpts.getPasswordFile() != null) {
                 info.setPasswordFile(SmartFile.sanitize(
-                        new File(programOpts.getPasswordFile())));
+                        Path.of(programOpts.getPasswordFile())));
             }
 
             service.deleteService();
@@ -155,7 +156,7 @@ public final class DeleteServiceCommand extends CLICommand {
 
     private void validateServiceName() throws CommandException {
         if (!ok(serviceName))
-            serviceName = dirs.getServerDir().getName();
+            serviceName = dirs.getServerDir().getFileName().toString();
 
         // On Windows we need a legal filename for the service name.
         if(OS.isWindowsForSure() && !FileUtils.isFriendlyFilename(serviceName)) {

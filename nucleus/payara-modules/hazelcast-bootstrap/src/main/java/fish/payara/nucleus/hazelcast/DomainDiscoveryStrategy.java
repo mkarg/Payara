@@ -123,7 +123,7 @@ public final class DomainDiscoveryStrategy extends AbstractDiscoveryStrategy {
                     getLogger().fine("Neither DAS Public Address or Bind Address is set in the configuration");
                     InstanceDirs instance = new InstanceDirs(env.getInstanceRoot());
                     Properties dasProps = new Properties();
-                    dasProps.load(Files.newInputStream(instance.getDasPropertiesFile().toPath()));
+                    dasProps.load(Files.newInputStream(instance.getDasPropertiesFile()));
                     getLogger().fine("Loaded the das.properties file from the agent directory");
                     dasHost = dasProps.getProperty("agent.das.host");
                     // then do an IP lookup

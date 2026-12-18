@@ -297,10 +297,10 @@ public class ListApplicationsCommandTest {
                 return new DeployCommandParameters();
             }
         
-        public File application() {return null;}
-        public File deploymentPlan() {return null;}
+        public java.nio.file.Path application() {return null;}
+        public java.nio.file.Path deploymentPlan() {return null;}
         public String archiveType() {return null;}
-        public void recordFileLocations(File appFile, File deploymentPlanFile) {}
+        public void recordFileLocations(java.nio.file.Path appFile, java.nio.file.Path deploymentPlanFile) {}
 
         @Override
         public AppTenants getAppTenants() {

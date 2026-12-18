@@ -50,8 +50,8 @@ import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import com.sun.enterprise.util.ColumnFormatter;
 import com.sun.enterprise.util.HostAndPort;
 import com.sun.enterprise.util.io.DomainDirs;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import org.glassfish.api.Param;
@@ -87,8 +87,8 @@ public final class ListDomainsCommand extends LocalDomainCommand {
     @Override
     protected int executeCommand() throws CommandException, CommandValidationException {
         try {
-            File domainsDirFile = ok(domainDirParam) ? new File(domainDirParam) : DomainDirs.getDefaultDomainsDir();
-            DomainConfig domainConfig = new DomainConfig(null, domainsDirFile.getAbsolutePath());
+            Path domainsDirFile = ok(domainDirParam) ? Path.of(domainDirParam) : DomainDirs.getDefaultDomainsDir();
+            DomainConfig domainConfig = new DomainConfig(null, domainsDirFile.toAbsolutePath().toString());
             DomainsManager manager = new PEDomainsManager();
             String[] domainsList = manager.listDomains(domainConfig);
             programOpts.setInteractive(false);  // no prompting for passwords
@@ -131,9 +131,9 @@ public final class ListDomainsCommand extends LocalDomainCommand {
      */
     protected Map<String, Boolean> getDomains() throws IOException, DomainException, CommandException {
         Map<String, Boolean> runningDomains = new HashMap<>();
-        File domainsDirFile = ok(domainDirParam) ? new File(domainDirParam) : DomainDirs.getDefaultDomainsDir();
+        Path domainsDirFile = ok(domainDirParam) ? Path.of(domainDirParam) : DomainDirs.getDefaultDomainsDir();
         
-        DomainConfig domainConfig = new DomainConfig(null, domainsDirFile.getAbsolutePath());
+        DomainConfig domainConfig = new DomainConfig(null, domainsDirFile.toAbsolutePath().toString());
         DomainsManager manager = new PEDomainsManager();
         String[] domainsList = manager.listDomains(domainConfig);
         programOpts.setInteractive(false);  // no prompting for passwords

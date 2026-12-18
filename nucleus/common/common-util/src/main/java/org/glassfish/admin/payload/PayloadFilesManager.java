@@ -44,13 +44,13 @@ package org.glassfish.admin.payload;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.io.FileUtils;
 import java.io.BufferedOutputStream;
-import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import org.glassfish.hk2.utilities.CleanerFactory;
 
 import java.lang.ref.Cleaner;
@@ -99,15 +99,15 @@ public abstract class PayloadFilesManager {
     private static final String XFER_DIR_PREFIX = "xfer-";
     public static final LocalStringManagerImpl strings = new LocalStringManagerImpl(PayloadFilesManager.class);
 
-    private final File targetDir;
+    private final Path targetDir;
     protected final Logger logger;
     private final ActionReport report;
     private final ActionReportHandler reportHandler;
 
-    protected final Map<File,Long> dirTimestamps = new HashMap<File,Long>();
+    protected final Map<Path,Long> dirTimestamps = new HashMap<Path,Long>();
 
     private PayloadFilesManager(
-            final File targetDir,
+            final Path targetDir,
             final ActionReport report,
             final Logger logger,
             final ActionReportHandler reportHandler) {
@@ -118,13 +118,13 @@ public abstract class PayloadFilesManager {
     }
 
     private PayloadFilesManager(
-            final File targetDir,
+            final Path targetDir,
             final ActionReport report,
             final Logger logger) {
         this(targetDir, report, logger, null);
     }
 
-    protected File getTargetDir() {
+    protected Path getTargetDir() {
         return targetDir;
     }
 
@@ -135,7 +135,7 @@ public abstract class PayloadFilesManager {
      * including one that uses an absolute or escaping file-xfer-root.
      * Managers are confined by default; only a manager explicitly created for
      * a trusted, caller-directed destination (see
-     * {@link Perm#unconfined(File, ActionReport, Logger, ActionReportHandler)})
+     * {@link Perm#unconfined(Path, ActionReport, Logger, ActionReportHandler)})
      * returns false.
      */
     protected boolean isConfined() {
@@ -148,20 +148,20 @@ public abstract class PayloadFilesManager {
              * manager, but will change iff the part specifies a file
              * transfer root.
              */
-            File parentFile = getTargetDir();
-            URI parentFileURI = parentFile.toURI();
+            Path parentFile = getTargetDir();
+            URI parentFileURI = parentFile.toUri();
 
             final Properties partProps = part.getProperties();
             String parentPathFromPart = partProps.getProperty("file-xfer-root");
             if (parentPathFromPart != null) {
-                if (! parentPathFromPart.endsWith(File.separator)) {
-                    parentPathFromPart = parentPathFromPart + File.separator;
+                if (! parentPathFromPart.endsWith("/")) {
+                    parentPathFromPart = parentPathFromPart + "/";
                 }
-                final File xferRootFile = new File(parentPathFromPart);
+                final Path xferRootFile = Path.of(parentPathFromPart);
                 if (xferRootFile.isAbsolute()) {
                     parentFile = xferRootFile;
                 } else {
-                    parentFile = new File(parentFile, parentPathFromPart);
+                    parentFile = parentFile.resolve(parentPathFromPart);
                 }
                 /*
                  * If this parent directory does not exist, then the URI from
@@ -169,8 +169,8 @@ public abstract class PayloadFilesManager {
                  * the URI a little oddly to account for that case.
                  */
                 parentFileURI = URI.create(
-                        parentFile.toURI().toASCIIString() +
-                        (parentFile.exists() ? "" : "/"));
+                        parentFile.toUri().toASCIIString() +
+                        (Files.exists(parentFile) ? "" : "/"));
             }
             return parentFileURI;
         }
@@ -204,7 +204,7 @@ public abstract class PayloadFilesManager {
      * Whatever the file-xfer-root or output name, a Perm manager created by
      * any of the constructors is confined: it rejects any part whose resolved
      * location falls outside the targetDir. Only a manager created with
-     * {@link #unconfined(File, ActionReport, Logger, ActionReportHandler)}
+     * {@link #unconfined(Path, ActionReport, Logger, ActionReportHandler)}
      * honours locations outside the targetDir.
      */
     public static class Perm extends PayloadFilesManager {
@@ -226,15 +226,15 @@ public abstract class PayloadFilesManager {
          * @param reportHandler handler to invoke for each ActionReport in the payload
          * @return an unconfined Perm manager
          */
-        public static Perm unconfined(final File targetDir, final ActionReport report,
+        public static Perm unconfined(final Path targetDir, final ActionReport report,
                 final Logger logger, final ActionReportHandler reportHandler) {
             return new Perm(targetDir, report, logger, reportHandler, false);
         }
 
-        private Perm(final File targetDir, final ActionReport report,
+        private Perm(final Path targetDir, final ActionReport report,
                 final Logger logger, final ActionReportHandler reportHandler, final boolean confined) {
             super(targetDir != null ? targetDir :
-                    new File(System.getProperty("user.dir")),
+                    Path.of(System.getProperty("user.dir")),
                     report, logger, reportHandler);
             this.confined = confined;
         }
@@ -246,7 +246,7 @@ public abstract class PayloadFilesManager {
          * @param report result report to which extraction results will be appended
          * @param logger logger to receive messages
          */
-        public Perm(final File targetDir, final ActionReport report, final Logger logger) {
+        public Perm(final Path targetDir, final ActionReport report, final Logger logger) {
             this(targetDir, report, logger, null);
         }
 
@@ -258,7 +258,7 @@ public abstract class PayloadFilesManager {
          * @param logger logger to receive messages
          * @param reportHandler handler to invoke for each ActionReport in the payload
          */
-        public Perm(final File targetDir, final ActionReport report,
+        public Perm(final Path targetDir, final ActionReport report,
                 final Logger logger, final ActionReportHandler reportHandler) {
             this(targetDir, report, logger, reportHandler, true);
         }
@@ -313,23 +313,25 @@ public abstract class PayloadFilesManager {
         }
 
         @Override
-        protected void postExtract(File extractedFile) {
+        protected void postExtract(Path extractedFile) {
             // no-op for permanent files
         }
 
         @Override
         protected void postProcessParts() {
             final boolean isFine = logger.isLoggable(Level.FINE);
-            for (Map.Entry<File,Long> entry : dirTimestamps.entrySet()) {
+            for (Map.Entry<Path,Long> entry : dirTimestamps.entrySet()) {
                 if (isFine) {
                     final Date when = new Date(entry.getValue());
-                    logger.log(Level.FINER, "Setting lastModified for {0} explicitly to {1}", new Object[]{entry.getKey().getAbsolutePath(), when});
+                    logger.log(Level.FINER, "Setting lastModified for {0} explicitly to {1}", new Object[]{entry.getKey().toAbsolutePath(), when});
                 }
-                if ( ! entry.getKey().setLastModified(entry.getValue())) {
+                try {
+                    Files.setLastModifiedTime(entry.getKey(), FileTime.fromMillis(entry.getValue()));
+                } catch (IOException e) {
                     logger.log(Level.WARNING, strings.getLocalString(
                             "payload.setLastModifiedFailed",
                             "Attempt to set lastModified for {0} failed; no further information is available.  Continuing.",
-                            entry.getKey().getAbsoluteFile()));
+                            entry.getKey().toAbsolutePath()));
                 }
             }
         }
@@ -349,20 +351,20 @@ public abstract class PayloadFilesManager {
 
         static class CleanableTempPayloadFilesManagerState implements Runnable {
 
-            private final File targetDir;
+            private final Path targetDir;
 
-            CleanableTempPayloadFilesManagerState(File targetDir) {
+            CleanableTempPayloadFilesManagerState(Path targetDir) {
                 this.targetDir = targetDir;
             }
 
             @Override
             public void run() {
-                FileUtils.whack(this.targetDir);
+                FileUtils.whack(this.targetDir.toFile());
             }
 
         }
 
-        public Temp(final File parentDir, final ActionReport report,
+        public Temp(final Path parentDir, final ActionReport report,
                 final Logger logger) throws IOException {
             super(createTempFolder(
                       parentDir,
@@ -379,7 +381,7 @@ public abstract class PayloadFilesManager {
          * @throws java.io.IOException
          */
         public Temp(final ActionReport report, final Logger logger) throws IOException {
-            this(new File(System.getProperty("java.io.tmpdir")), report, logger);
+            this(Path.of(System.getProperty("java.io.tmpdir")), report, logger);
         }
 
         /**
@@ -399,7 +401,7 @@ public abstract class PayloadFilesManager {
         }
 
         @Override
-        protected void postExtract(File extractedFile) {
+        protected void postExtract(Path extractedFile) {
             FileUtils.deleteOnExit(extractedFile);
         }
 
@@ -410,7 +412,7 @@ public abstract class PayloadFilesManager {
 
     }
 
-    protected abstract void postExtract(final File extractedFile);
+    protected abstract void postExtract(final Path extractedFile);
 
     protected URI getOutputFileURI(Part part, String name) throws IOException {
         /*
@@ -424,12 +426,29 @@ public abstract class PayloadFilesManager {
         return getParentURI(part).resolve(name);
     }
 
-    private File resolveOutputFile(final Part part, final String name) throws IOException {
-        final File candidate = new File(getOutputFileURI(part, name));
+    private Path resolveOutputFile(final Part part, final String name) throws IOException {
+        final Path candidate = toPath(getOutputFileURI(part, name));
         if (isConfined()) {
             verifyWithinTargetDir(candidate, name);
         }
         return candidate;
+    }
+
+    private static boolean deleteQuietly(final Path file) {
+        try {
+            Files.delete(file);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static Path toPath(final URI uri) {
+        String s = uri.toString();
+        if (s.endsWith("/") && !s.endsWith("file:/")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        return Path.of(URI.create(s));
     }
 
     /**
@@ -443,9 +462,9 @@ public abstract class PayloadFilesManager {
      * ancestor and the remaining, not-yet-created segments are appended back
      * on top of that resolved path.
      */
-    private void verifyWithinTargetDir(final File candidate, final String name) throws IOException {
-        final Path targetDirPath = getTargetDir().toPath().toRealPath();
-        final Path candidatePath = toRealOrNearestExistingAncestorPath(candidate.toPath());
+    private void verifyWithinTargetDir(final Path candidate, final String name) throws IOException {
+        final Path targetDirPath = getTargetDir().toRealPath();
+        final Path candidatePath = toRealOrNearestExistingAncestorPath(candidate.toAbsolutePath());
         if (!candidatePath.startsWith(targetDirPath)) {
             throw new IOException(strings.getLocalString(
                     "payload.partOutsideTargetDir",
@@ -478,32 +497,37 @@ public abstract class PayloadFilesManager {
         return (remainder == null) ? realAncestor : realAncestor.resolve(remainder).normalize();
     }
 
-    private File removeFile(final Payload.Part part) throws IOException {
-        final File result = removeFileWithoutConsumingPartBody(part);
+    private Path removeFile(final Payload.Part part) throws IOException {
+        final Path result = removeFileWithoutConsumingPartBody(part);
         consumePartBody(part);
         return result;
     }
 
-    private File removeFileWithoutConsumingPartBody(final Payload.Part part) throws IOException {
+    private Path removeFileWithoutConsumingPartBody(final Payload.Part part) throws IOException {
         final boolean isFine = logger.isLoggable(Level.FINE);
-        final File targetFile;
+        final Path targetFile;
         try {
             targetFile = resolveOutputFile(part, part.getName());
         } catch (IOException e) {
             reportDeletionFailure(part.getName(), e);
             throw e;
         }
-        if (targetFile.exists()) {
-            final boolean isRemovalRecursive = targetFile.isDirectory() && part.isRecursive();
-            if (isRemovalRecursive ?
-                    FileUtils.whack(targetFile) : targetFile.delete()) {
+        if (Files.exists(targetFile)) {
+            final boolean isRemovalRecursive = Files.isDirectory(targetFile) && part.isRecursive();
+            final boolean deleted;
+            if (isRemovalRecursive) {
+                deleted = FileUtils.whack(targetFile.toFile());
+            } else {
+                deleted = deleteQuietly(targetFile);
+            }
+            if (deleted) {
                 if (isFine) {
-                    logger.log(Level.FINER, "Deleted {0}{1} as requested", new Object[]{targetFile.getAbsolutePath(), isRemovalRecursive ? " recursively" : ""});
+                    logger.log(Level.FINER, "Deleted {0}{1} as requested", new Object[]{targetFile.toAbsolutePath(), isRemovalRecursive ? " recursively" : ""});
                 }
                 reportDeletionSuccess();
             } else {
                 if (isFine) {
-                    logger.log(Level.FINER, "File {0} ({1}) requested for deletion exists but was not able to be deleted", new Object[]{part.getName(), targetFile.getAbsolutePath()});
+                    logger.log(Level.FINER, "File {0} ({1}) requested for deletion exists but was not able to be deleted", new Object[]{part.getName(), targetFile.toAbsolutePath()});
                 }
                 reportDeletionFailure(part.getName(),
                         strings.getLocalString("payload.deleteFailedOnFile",
@@ -511,15 +535,15 @@ public abstract class PayloadFilesManager {
             }
         } else {
             if (isFine) {
-                logger.log(Level.FINER, "File {0} ({1}) requested for deletion does not exist.", new Object[]{part.getName(), targetFile.getAbsolutePath()});
+                logger.log(Level.FINER, "File {0} ({1}) requested for deletion does not exist.", new Object[]{part.getName(), targetFile.toAbsolutePath()});
             }
-            reportDeletionFailure(part.getName(), new FileNotFoundException(targetFile.getAbsolutePath()));
+            reportDeletionFailure(part.getName(), new FileNotFoundException(targetFile.toAbsolutePath().toString()));
         }
         return targetFile;
     }
 
 
-    private File replaceFile(final Payload.Part part) throws IOException {
+    private Path replaceFile(final Payload.Part part) throws IOException {
         removeFileWithoutConsumingPartBody(part);
         return extractFile(part, part.getName());
     }
@@ -554,10 +578,10 @@ public abstract class PayloadFilesManager {
      * file-xfer-root Part property, if present.
      * @param part the Part containing the file's contents
      * @param outputName absolute or relative URI string to use for the extracted file
-     * @return File for the extracted file
+     * @return Path for the extracted file
      * @throws java.io.IOException
      */
-    private File extractFile(final Payload.Part part, final String outputName) throws IOException {
+    private Path extractFile(final Payload.Part part, final String outputName) throws IOException {
         final boolean isFine = logger.isLoggable(Level.FINE);
         OutputStream os = null;
         InputStream is = null;
@@ -569,20 +593,25 @@ public abstract class PayloadFilesManager {
 
 
         try {
-            File extractedFile = resolveOutputFile(part, outputName);
+            Path extractedFile = resolveOutputFile(part, outputName);
 
             /*
              * Create the required directory tree under the target directory.
              */
-            File immediateParent = extractedFile.getParentFile();
-            if ( ! immediateParent.exists() && ! immediateParent.mkdirs()) {
-                logger.log(Level.WARNING, strings.getLocalString(
-                        "payload.mkdirsFailed",
-                        "Attempt to create directories for {0} failed; no further information is available. Continuing.",
-                        immediateParent.getAbsolutePath()));
+            Path immediateParent = extractedFile.getParent();
+            if ( ! Files.exists(immediateParent)) {
+                try {
+                    Files.createDirectories(immediateParent);
+                } catch (IOException e) {
+                    logger.log(Level.WARNING, strings.getLocalString(
+                            "payload.mkdirsFailed",
+                            "Attempt to create directories for {0} failed; no further information is available. Continuing.",
+                            immediateParent.toAbsolutePath()));
+                }
             }
-            if (extractedFile.exists()) {
-                if (!extractedFile.delete() && ! extractedFile.isDirectory()) {
+            if (Files.exists(extractedFile)) {
+                boolean deleted = deleteQuietly(extractedFile);
+                if (!deleted && ! Files.isDirectory(extractedFile)) {
                     /*
                      * Don't warn if we cannot delete the directory - there
                      * are likely to be files in it preventing its removal.
@@ -590,9 +619,9 @@ public abstract class PayloadFilesManager {
                       logger.warning(strings.getLocalString(
                             "payload.overwrite",
                             "Overwriting previously-uploaded file because the attempt to delete it failed: {0}",
-                            extractedFile.getAbsolutePath()));
+                            extractedFile.toAbsolutePath()));
                 } else if (isFine) {
-                    logger.log(Level.FINER, "Deleted pre-existing file {0} before extracting transferred file", extractedFile.getAbsolutePath());
+                    logger.log(Level.FINER, "Deleted pre-existing file {0} before extracting transferred file", extractedFile.toAbsolutePath());
                 }
             }
 
@@ -602,17 +631,22 @@ public abstract class PayloadFilesManager {
              * file.
              */
             if (outputName.endsWith("/")) {
-                if ( ! extractedFile.exists() && ! extractedFile.mkdir()) {
-                    logger.log(Level.WARNING,
-                            strings.getLocalString("payload.mkdirsFailed",
-                            "Attempt to create directories for {0} failed; no further information is available. Continuing.",
-                            extractedFile.getAbsolutePath()));
+                if ( ! Files.exists(extractedFile)) {
+                    try {
+                        Files.createDirectory(extractedFile);
+                    } catch (IOException e) {
+                        logger.log(Level.WARNING,
+                                strings.getLocalString(
+                                "payload.mkdirsFailed",
+                                "Attempt to create directories for {0} failed; no further information is available. Continuing.",
+                                extractedFile.toAbsolutePath()));
+                    }
                 }
             }
 
-            final boolean isDir = extractedFile.isDirectory();
+            final boolean isDir = Files.isDirectory(extractedFile);
 
-            os = isDir ? null :new BufferedOutputStream(Files.newOutputStream(extractedFile.toPath()));
+            os = isDir ? null :new BufferedOutputStream(Files.newOutputStream(extractedFile));
             is = part.getInputStream();
             int bytesRead;
             byte[] buffer = new byte[1024 * 64];
@@ -635,17 +669,19 @@ public abstract class PayloadFilesManager {
                 Long.parseLong(lastModifiedString) :
                 System.currentTimeMillis());
 
-            if ( ! extractedFile.setLastModified(lastModified)) {
+            try {
+                Files.setLastModifiedTime(extractedFile, FileTime.fromMillis(lastModified));
+            } catch (IOException e) {
                 logger.log(Level.WARNING, strings.getLocalString(
                         "payload.setLastModifiedFailed",
                         "Attempt to set lastModified for {0} failed; no further information is available.  Continuing.",
-                        extractedFile.getAbsolutePath()));
+                        extractedFile.toAbsolutePath()));
             }
-            if (extractedFile.isDirectory()) {
+            if (Files.isDirectory(extractedFile)) {
                 dirTimestamps.put(extractedFile, lastModified);
             }
             postExtract(extractedFile);
-            logger.log(Level.FINER, "Extracted transferred entry {0} to {1}", new Object[]{part.getName(), extractedFile.getAbsolutePath()});
+            logger.log(Level.FINER, "Extracted transferred entry {0} to {1}", new Object[]{part.getName(), extractedFile.toAbsolutePath()});
             reportExtractionSuccess();
             return extractedFile;
         }
@@ -661,21 +697,21 @@ public abstract class PayloadFilesManager {
     }
 
     /**
-     * Returns all Files extracted from the Payload, treating each Part as a
-     * separate file, via a Map from each File to its associated Properties.
+     * Returns all Paths extracted from the Payload, treating each Part as a
+     * separate file, via a Map from each Path to its associated Properties.
      *
      * @param inboundPayload Payload containing file data to be extracted
-     * @return map from each extracted File to its corresponding Properties
+     * @return map from each extracted Path to its corresponding Properties
      * @throws java.io.IOException
      */
-    public Map<File,Properties> processPartsExtended(
+    public Map<Path,Properties> processPartsExtended(
             final Payload.Inbound inboundPayload) throws Exception {
 
         if (inboundPayload == null) {
             return Collections.emptyMap();
         }
 
-        final Map<File,Properties> result = new LinkedHashMap<File,Properties>();
+        final Map<Path,Properties> result = new LinkedHashMap<Path,Properties>();
 
         boolean isReportProcessed = false;
         Part possibleUnrecognizedReportPart = null;
@@ -704,17 +740,17 @@ public abstract class PayloadFilesManager {
     }
 
     /**
-     * Returns all Files extracted from the Payload, treating each Part as a
+     * Returns all Paths extracted from the Payload, treating each Part as a
      * separate file.
      * @param inboundPayload Payload containing file data to be extracted
      * @parma reportHandler invoked for each ActionReport Part in the payload
-     * @return the Files corresponding to the content of each extracted file
+     * @return the Paths corresponding to the content of each extracted file
      * @throws java.io.IOException
      */
-    public List<File> processParts(
+    public List<Path> processParts(
             final Payload.Inbound inboundPayload) throws Exception {
 
-        return new ArrayList<File>(processPartsExtended(inboundPayload).keySet());
+        return new ArrayList<Path>(processPartsExtended(inboundPayload).keySet());
     }
 
     public static interface ActionReportHandler {
@@ -771,24 +807,12 @@ public abstract class PayloadFilesManager {
      * @return the temporary folder
      * @throws java.io.IOException
      */
-    private static File createTempFolder(final File parent, final String prefix, final Logger logger) throws IOException {
-        File result = File.createTempFile(prefix, "", parent);
+    private static Path createTempFolder(final Path parent, final String prefix, final Logger logger) throws IOException {
+        Path result = Files.createTempFile(parent, prefix, "");
         try {
-            if ( ! result.delete()) {
-                throw new IOException(
-                        strings.getLocalString(
-                            "payload.command.errorDeletingTempFile",
-                            "Unknown error deleting temporary file {0}",
-                            result.getAbsolutePath()));
-            }
-            if ( ! result.mkdir()) {
-                throw new IOException(
-                        strings.getLocalString(
-                            "payload.command.errorCreatingDir",
-                            "Unknown error creating directory {0}",
-                            result.getAbsolutePath()));
-            }
-            logger.log(Level.FINER, "Created temporary upload folder {0}", result.getAbsolutePath());
+            Files.delete(result);
+            Files.createDirectory(result);
+            logger.log(Level.FINER, "Created temporary upload folder {0}", result.toAbsolutePath());
             return result;
         } catch (Exception e) {
             throw new IOException(strings.getLocalString(
@@ -797,7 +821,7 @@ public abstract class PayloadFilesManager {
         }
     }
 
-    private static File createTempFolder(final File parent, final Logger logger) throws IOException {
+    private static Path createTempFolder(final Path parent, final Logger logger) throws IOException {
         return createTempFolder(parent, XFER_DIR_PREFIX, logger);
     }
 
@@ -812,7 +836,7 @@ public abstract class PayloadFilesManager {
         FILE_TRANSFER("file-xfer") {
 
             @Override
-            protected File processPart(
+            protected Path processPart(
                     final PayloadFilesManager pfm,
                     final Part part,
                     final String partName) throws Exception {
@@ -822,7 +846,7 @@ public abstract class PayloadFilesManager {
         },
         FILE_REMOVAL("file-remove") {
             @Override
-            protected File processPart(
+            protected Path processPart(
                     final PayloadFilesManager pfm,
                     final Part part,
                     final String partName) throws Exception {
@@ -833,7 +857,7 @@ public abstract class PayloadFilesManager {
         FILE_REPLACEMENT("file-replace") {
 
             @Override
-            protected File processPart(
+            protected Path processPart(
                     final PayloadFilesManager pfm,
                     final Part part,
                     final String partName) throws Exception {
@@ -843,7 +867,7 @@ public abstract class PayloadFilesManager {
         REPORT("report") {
 
             @Override
-            protected File processPart(
+            protected Path processPart(
                     final PayloadFilesManager pfm, final
                     Part part,
                     final String partName) throws Exception {
@@ -873,7 +897,7 @@ public abstract class PayloadFilesManager {
          * @return
          * @throws IOException
          */
-        protected abstract File processPart(
+        protected abstract Path processPart(
                 final PayloadFilesManager pfm, final Part part, final String partName)
                 throws Exception;
 

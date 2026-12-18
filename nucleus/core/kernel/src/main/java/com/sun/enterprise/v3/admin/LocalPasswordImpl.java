@@ -89,7 +89,7 @@ public class LocalPasswordImpl implements PostConstruct, LocalPassword {
         random.nextBytes(pwd);
         password = toHex(pwd);
         File localPasswordFile =
-            new File(env.getConfigDirPath(), LOCAL_PASSWORD_FILE);
+            env.getConfigDirPath().resolve(LOCAL_PASSWORD_FILE).toFile();
         PrintWriter w = null;
         try {
             if (localPasswordFile.exists()) {

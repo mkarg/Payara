@@ -116,6 +116,8 @@ import com.sun.enterprise.util.uuid.UuidGenerator;
 import com.sun.enterprise.util.uuid.UuidGeneratorImpl;
 import com.sun.enterprise.v3.admin.adapter.AdminEndpointDecider;
 import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import static org.glassfish.admin.payload.PayloadFilesManager.strings;
 
 /**
@@ -559,12 +561,15 @@ public abstract class AdminAdapter extends StaticHttpHandler implements Adapter,
             //or not the upload flag is set.
             if ("true".equalsIgnoreCase(uploadValue)) {
                 //This is a file that needs to be extracted
-                File extractLocation = new File(domain.getApplicationRoot() + File.separator + "upload-" + inboundPayload.hashCode() + File.separator);
-                if (!extractLocation.mkdirs()) {
+                Path extractLocation = Path.of(domain.getApplicationRoot()).resolve("upload-" + inboundPayload.hashCode());
+                try {
+                    Files.createDirectories(extractLocation);
+                }
+                catch (IOException e) {
                     aalogger.log(Level.WARNING, strings.getLocalString(
                         "payload.mkdirsFailed",
                         "Attempt to create directories for {0} failed; no further information is available. Continuing.",
-                        extractLocation.getAbsolutePath()));
+                        extractLocation.toAbsolutePath()));
                 }
                 PayloadFilesManager.Perm permFileManager = new PayloadFilesManager.Perm(extractLocation, null, aalogger);
                 permFileManager.processParts(inboundPayload);

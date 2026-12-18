@@ -88,12 +88,12 @@ public class LocationsCommand implements AdminCommand {
     public void execute(AdminCommandContext context) {
         ActionReport report = context.getActionReport();
         report.setActionExitCode(ActionReport.ExitCode.SUCCESS);
-        report.setMessage(env.getInstanceRoot().getAbsolutePath().replace('\\', '/'));
+        report.setMessage(env.getInstanceRoot().toAbsolutePath().toString().replace('\\', '/'));
         MessagePart mp = report.getTopMessagePart();
         mp.addProperty("Base-Root", StartupContextUtil.getInstallRoot(env.getStartupContext()).getAbsolutePath());
-        mp.addProperty("Domain-Root", env.getInstanceRoot().getAbsolutePath());
-        mp.addProperty("Instance-Root", env.getInstanceRoot().getAbsolutePath());
-        mp.addProperty("Config-Dir", env.getConfigDirPath().getAbsolutePath());
+        mp.addProperty("Domain-Root", env.getInstanceRoot().toAbsolutePath().toString());
+        mp.addProperty("Instance-Root", env.getInstanceRoot().toAbsolutePath().toString());
+        mp.addProperty("Config-Dir", env.getConfigDirPath().toAbsolutePath().toString());
         mp.addProperty("Uptime", ""+getUptime());
         mp.addProperty("Pid", ""+ProcessUtils.getPid());
         mp.addProperty("Restart-Required", ""+ucl.serverRequiresRestart());

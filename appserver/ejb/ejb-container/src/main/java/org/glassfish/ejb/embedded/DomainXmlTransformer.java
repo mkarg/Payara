@@ -132,7 +132,7 @@ public class DomainXmlTransformer {
             }
 
             if (System.getProperty(EJBContainerProviderImpl.KEEP_TEMPORARY_FILES) == null) {
-                FileUtils.deleteOnExit(out);
+                FileUtils.deleteOnExit(out.toPath());
             }
 
             fos = Files.newOutputStream(out.toPath());

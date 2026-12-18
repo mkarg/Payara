@@ -54,6 +54,8 @@ import com.sun.enterprise.admin.servermgmt.DomainsManager;
 import com.sun.enterprise.admin.servermgmt.pe.PEDomainsManager;
 import com.sun.enterprise.util.HostAndPort;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /**
  *  This is a local command that deletes a domain.
@@ -84,7 +86,7 @@ public final class DeleteDomainCommand extends LocalDomainCommand {
     protected int executeCommand() throws CommandException {
 
         try {            
-            DomainConfig domainConfig = new DomainConfig(getDomainName(), getDomainsDir().getPath());
+            DomainConfig domainConfig = new DomainConfig(getDomainName(), getDomainsDir().toString());
             checkRunning();
             checkRename();
             DomainsManager manager = new PEDomainsManager();
@@ -117,12 +119,13 @@ public final class DeleteDomainCommand extends LocalDomainCommand {
     private void checkRename() throws CommandException {
         boolean ok = true;
         try {
-            File root = getDomainsDir();
-            File domdir = new File(root, getDomainName());
-            File tmpdir = File.createTempFile("del-", "", root);
+            Path root = getDomainsDir();
+            Path domdir = root.resolve(getDomainName());
+            Path tmpdir = Files.createTempFile(root, "del-", "");
 
-            ok = tmpdir.delete() && domdir.renameTo(tmpdir) &&
-                    tmpdir.renameTo(domdir);
+            Files.deleteIfExists(tmpdir);
+            Files.move(domdir, tmpdir);
+            Files.move(tmpdir, domdir);
         } catch (IOException ioe) {
             ok = false;
         }

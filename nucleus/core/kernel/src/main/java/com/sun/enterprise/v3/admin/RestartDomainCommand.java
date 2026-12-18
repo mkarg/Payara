@@ -102,7 +102,7 @@ public class RestartDomainCommand extends RestartServer implements AdminCommand 
      */
     public void execute(AdminCommandContext context) {
         setRegistry(registry);
-        setServerName(env.getInstanceRoot().getName());
+        setServerName(env.getInstanceRoot().getFileName().toString());
         if (debug != null)
             setDebug(Boolean.parseBoolean(debug));
 

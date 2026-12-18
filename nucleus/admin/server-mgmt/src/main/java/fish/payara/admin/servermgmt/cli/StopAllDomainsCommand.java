@@ -48,8 +48,8 @@ import com.sun.enterprise.admin.servermgmt.DomainsManager;
 import com.sun.enterprise.admin.servermgmt.pe.PEDomainsManager;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import com.sun.enterprise.util.io.DomainDirs;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
@@ -145,9 +145,9 @@ public class StopAllDomainsCommand extends StopDomainCommand {
     //Copied from ListDomainCommand.java
     private String[] getDomains() throws DomainException, IOException{
 
-        File domainsDirFile = ok(domainDirParam) ? new File(domainDirParam) : DomainDirs.getDefaultDomainsDir();
+        Path domainsDirFile = ok(domainDirParam) ? Path.of(domainDirParam) : DomainDirs.getDefaultDomainsDir();
 
-        DomainConfig domainConfig = new DomainConfig(null, domainsDirFile.getAbsolutePath());
+        DomainConfig domainConfig = new DomainConfig(null, domainsDirFile.toAbsolutePath().toString());
         DomainsManager manager = new PEDomainsManager();
         String[] domainsList = manager.listDomains(domainConfig);
         if (domainsList.length == 0) {

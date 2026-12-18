@@ -141,8 +141,7 @@ public class ClientJarWriter {
         deploymentContext.prepareScratchDirs();
 
         final String generatedClientJARName = generatedClientJARNameAndType(appName);
-        final File generatedClientJARFile = new File(deploymentContext.getScratchDir("xml"),
-                generatedClientJARName);
+        final File generatedClientJARFile = deploymentContext.getScratchDir("xml").resolve(generatedClientJARName).toFile();
         /*
          * The app client deployer might have already created the generated JAR
          * file.  In that case we need to merge its contents with what has been

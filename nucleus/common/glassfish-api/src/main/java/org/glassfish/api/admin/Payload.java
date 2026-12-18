@@ -40,7 +40,7 @@
 
 package org.glassfish.api.admin;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -192,19 +192,19 @@ public interface Payload {
          * <p>
          * If the <code>file</code> argument specifies a directory, only the
          * directory - not its contents - are attached to the payload.  To 
-         * include the directory and its contents use {@link #attachFile(java.lang.String, java.net.URI, java.lang.String, java.io.File, boolean) }
+         * include the directory and its contents use {@link #attachFile(java.lang.String, java.net.URI, java.lang.String, java.nio.file.Path, boolean) }
          * and specify the <code>recursive</code> argument as <code>true</code>.
          * @param contentType content type of the part
          * @param fileURI URI relative to which the part's name should be computed
          * @param dataRequestName name identifying which part of a request this file answers
-         * @param file File containing the content for the part
+         * @param file Path containing the content for the part
          * @throws java.io.IOException
          */
         public void attachFile(
                 final String contentType,
                 final URI fileURI,
                 final String dataRequestName,
-                final File file) throws IOException;
+                final Path file) throws IOException;
 
         /**
          * Adds a part to the payload of the given content type from the
@@ -215,7 +215,7 @@ public interface Payload {
          * @param contentType content type of the part
          * @param fileURI URI relative to which the part's name should be computed
          * @param dataRequestName name identifying which part of a request this file answers
-         * @param file File containing the content for the part
+         * @param file Path containing the content for the part
          * @param isRecursive if file is a directory, whether to add its contents as well
          * @throws java.io.IOException
          */
@@ -223,7 +223,7 @@ public interface Payload {
                 final String contentType,
                 final URI fileURI,
                 final String dataRequestName,
-                final File file,
+                final Path file,
                 final boolean isRecursive) throws IOException;
 
         /**
@@ -236,7 +236,7 @@ public interface Payload {
          * @param fileURI URI relative to which the part's name should be computed
          * @param dataRequestName name identifying which part of a request this file answers
          * @param props Properties to be included with the part
-         * @param file File containing the content for the part
+         * @param file Path containing the content for the part
          * @throws java.io.IOException
          */
         public void attachFile(
@@ -244,7 +244,7 @@ public interface Payload {
                 final URI fileURI,
                 final String dataRequestName,
                 final Properties props,
-                final File file) throws IOException;
+                final Path file) throws IOException;
 
         /**
          * Adds a part to the payload of the given content type from the
@@ -256,7 +256,7 @@ public interface Payload {
          * @param fileURI URI relative to which the part's name should be computed
          * @param dataRequestName name identifying which part of a request this file answers
          * @param props Properties to be included with the part
-         * @param file File containing the content for the part
+         * @param file Path containing the content for the part
          * @param isRecursive if file is a directory, whether to add its contents as well
          * @throws java.io.IOException
          */
@@ -265,7 +265,7 @@ public interface Payload {
                 final URI fileURI,
                 final String dataRequestName,
                 final Properties props,
-                final File file,
+                final Path file,
                 final boolean isRecursive) throws IOException;
 
         /**
@@ -323,7 +323,7 @@ public interface Payload {
                 final URI fileURI,
                 final String dataRequestName,
                 final Properties props,
-                final File file,
+                final Path file,
                 final boolean isRecursive) throws IOException;
 
         /**
@@ -435,10 +435,10 @@ public interface Payload {
          * It can help next user of the same Part to read content.
          * @param extractedFile 
          */
-        public void setExtracted(File extractedFile);
+        public void setExtracted(Path extractedFile);
         
-        /** File where content was extracted from the payload.
+        /** Path where content was extracted from the payload.
          */
-        public File getExtracted();
+        public Path getExtracted();
     }
 }

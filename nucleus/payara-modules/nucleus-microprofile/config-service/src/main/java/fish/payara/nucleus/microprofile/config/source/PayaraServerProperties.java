@@ -68,10 +68,10 @@ public class PayaraServerProperties extends PayaraConfigSource {
     private void populateProperties(ServerEnvironment server, ServerContext serverCtx) {
         properties.put("payara.instance.type", server.getRuntimeType().name());
         properties.put("payara.instance.name", server.getInstanceName());
-        properties.put("payara.instance.root", server.getInstanceRoot().getAbsolutePath());
+        properties.put("payara.instance.root", server.getInstanceRoot().toAbsolutePath().toString());
         properties.put("payara.domain.name", server.getDomainName());
         properties.put("payara.domain.installroot", serverCtx.getInstallRoot().getAbsolutePath());
-        properties.put("payara.config.dir", server.getConfigDirPath().getAbsolutePath());
+        properties.put("payara.config.dir", server.getConfigDirPath().toAbsolutePath().toString());
         properties.put("payara.instance.starttime", Long.toString(server.getStartupContext().getCreationTime()));
         properties.put("payara.instance.config.name", serverCtx.getConfigBean().getConfig().getName());
         properties.put("payara.instance.admin.port", Integer.toString(serverCtx.getConfigBean().getAdminPort()));

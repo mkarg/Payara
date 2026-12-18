@@ -85,7 +85,7 @@ public final class StopDatabaseCommand extends DatabaseCommand {
         String passwordfile = this.getOption(ProgramOptions.PASSWORDFILE);
         if (passwordfile != null) {
             dbPasswordFile = new File(passwordfile);
-            dbPasswordFile = SmartFile.sanitize(dbPasswordFile);
+            dbPasswordFile = SmartFile.sanitize(dbPasswordFile.toPath()).toFile();
         }
         if (dbPasswordFile != null) {
             passwords

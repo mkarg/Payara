@@ -41,6 +41,7 @@
 
 package com.sun.enterprise.web;
 
+import java.nio.file.Path;
 import com.sun.enterprise.config.serverbeans.Domain;
 import com.sun.enterprise.config.serverbeans.ServerTags;
 import com.sun.enterprise.deployment.Application;
@@ -226,7 +227,7 @@ public class WebDeployer extends JavaEEDeployer<WebContainer, WebApplication>{
         final WebBundleDescriptorImpl wbd = dc.getModuleMetaData(
             WebBundleDescriptorImpl.class);
         try {
-            final File outDir = dc.getScratchDir(env.kCompileJspDirName);
+            final Path outDir = dc.getScratchDir(env.kCompileJspDirName);
             final File inDir  = dc.getSourceDir();
 
             StringBuilder classpath = new StringBuilder(
@@ -239,7 +240,7 @@ public class WebDeployer extends JavaEEDeployer<WebContainer, WebApplication>{
                         DeployCommandParameters.class).libraries)); 
             classpath.append(File.pathSeparatorChar);
             classpath.append(super.getModuleClassPath(dc));
-            JSPCompiler.compile(inDir, outDir, wbd, classpath.toString(), sc);
+            JSPCompiler.compile(inDir, outDir.toFile(), wbd, classpath.toString(), sc);
         } catch (DeploymentException de) {
             String msg = rb.getString(LogFacade.JSPC_FAILED);
             msg = MessageFormat.format(msg, wbd.getApplication().getName());

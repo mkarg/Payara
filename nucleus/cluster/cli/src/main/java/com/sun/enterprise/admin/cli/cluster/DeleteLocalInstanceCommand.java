@@ -50,6 +50,8 @@ import org.jvnet.hk2.annotations.Service;
 import org.glassfish.api.Param;
 import org.glassfish.api.admin.*;
 import org.glassfish.hk2.api.PerLookup;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 
 /**
@@ -93,7 +95,7 @@ public class DeleteLocalInstanceCommand extends LocalInstanceCommand {
      * @return false
      */
     @Override
-    protected boolean mkdirs(File f) {
+    protected boolean mkdirs(Path f) {
         return false;
     }
 
@@ -105,13 +107,13 @@ public class DeleteLocalInstanceCommand extends LocalInstanceCommand {
             throw new CommandException(Strings.get("DeleteInstance.noInstanceName"));
         }
         
-        File dasProperties = getServerDirs().getDasPropertiesFile();
+        Path dasProperties = getServerDirs().getDasPropertiesFile();
 
-        if (dasProperties.isFile()) {
+        if (Files.isRegularFile(dasProperties)) {
             setDasDefaults(dasProperties);
         }
 
-        if (!getServerDirs().getServerDir().isDirectory())
+        if (!Files.isDirectory(getServerDirs().getServerDir()))
             throw new CommandException(Strings.get("DeleteInstance.noWhack", getServerDirs().getServerDir()));
     }
     

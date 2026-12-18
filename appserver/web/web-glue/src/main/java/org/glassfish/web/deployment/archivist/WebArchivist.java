@@ -251,7 +251,7 @@ public class WebArchivist extends Archivist<WebBundleDescriptorImpl> {
      *      and <tt>web.xml</tt> in the applications need to have everything.
      */
     protected URL getDefaultWebXML() throws IOException {
-        File file = new File(env.getConfigDirPath(),DEFAULT_WEB_XML);
+        File file = new File(env.getConfigDirPath().toFile(),DEFAULT_WEB_XML);
         if (file.exists())
             return file.toURI().toURL();
         else

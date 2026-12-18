@@ -52,6 +52,8 @@ import com.sun.enterprise.admin.launcher.GFLauncherException;
 import com.sun.enterprise.admin.launcher.GFLauncherInfo;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,7 +89,7 @@ public class StartServerHelper {
     private final boolean terse;
     private final GFLauncher launcher;
     private final Logger logger;
-    private final File pidFile;
+    private final Path pidFile;
     private final GFLauncherInfo info;
     private final List<HostAndPort> addresses;
     private final ServerDirs serverDirs;
@@ -152,7 +154,7 @@ public class StartServerHelper {
         while (!timedOut(startWait, unit.toMillis(timeout))) {
             if (pidFile != null) {
                 logger.log(FINER, "Check for pid file: {0}", pidFile);
-                if (pidFile.exists()) {
+                if (Files.exists(pidFile)) {
                     alive = true;
                     break pinged;
                 }

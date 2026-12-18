@@ -308,7 +308,7 @@ public class WebServiceReferenceManagerImpl implements WebServiceReferenceManage
      * @return optional wsdl file location
      */
     private File getOptionalWsdlLocation(ServiceReferenceDescriptor desc) {
-        File generatedXmlDir = serverEnv.getApplicationGeneratedXMLPath();
+        File generatedXmlDir = serverEnv.getApplicationGeneratedXMLPath().toFile();
         return new File(new File(new File(generatedXmlDir,
                 VersioningUtils.getRepositoryName(desc.getBundleDescriptor().getApplication()
                         .getRegistrationName())), desc.getServiceLocalPart()), "wsdl.xml");

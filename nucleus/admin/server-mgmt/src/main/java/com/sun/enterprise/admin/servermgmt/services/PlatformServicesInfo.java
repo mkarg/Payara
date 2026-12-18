@@ -45,9 +45,10 @@ import com.sun.enterprise.util.ObjectAnalyzer;
 import com.sun.enterprise.util.StringUtils;
 import com.sun.enterprise.util.SystemPropertyConstants;
 import com.sun.enterprise.util.io.ServerDirs;
-import java.io.File;
 import java.util.Date;
 import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /**
  * A place to keep platform services info...
@@ -64,16 +65,16 @@ public class PlatformServicesInfo {
     boolean dryRun;
     String osUser;
     boolean trace;
-    File libDir;
+    Path libDir;
     String smfFullServiceName;
-    File asadminScript;
+    Path asadminScript;
     boolean force;
     String serviceUser;
     Date date = null;
-    File passwordFile;
+    Path passwordFile;
     String appserverUser;
     // private to this implementation
-    private File installRootDir;
+    private Path installRootDir;
     int sPriority;
     int kPriority;
     
@@ -99,7 +100,7 @@ public class PlatformServicesInfo {
         setAsadmin();
         osUser = System.getProperty("user.name");
         // used by SMF only
-        fqsn = serverDirs.getServerName() + serverDirs.getServerParentDir().getPath().replace('/', '_');
+        fqsn = serverDirs.getServerName() + serverDirs.getServerParentDir().toString().replace('/', '_');
         smfFullServiceName = SERVICE_NAME_PREFIX + serviceName;
     }
 
@@ -120,7 +121,7 @@ public class PlatformServicesInfo {
     /**
      * @param passwordFile the passwordFile to set
      */
-    public void setPasswordFile(File passwordFile) {
+    public void setPasswordFile(Path passwordFile) {
         this.passwordFile = passwordFile;
     }
 
@@ -150,9 +151,9 @@ public class PlatformServicesInfo {
     //////////////          private         //////////////////////////////
     //////////////////////////////////////////////////////////////////////
     private void setLibDir() {
-        libDir = SmartFile.sanitize(new File(installRootDir, "lib"));
+        libDir = SmartFile.sanitize(installRootDir.resolve("lib"));
 
-        if (!libDir.isDirectory()) {
+        if (!Files.isDirectory(libDir)) {
             throw new PlatformServiceException(Strings.get("internal.error", "Not a directory: " + libDir));
         }
     }
@@ -163,9 +164,9 @@ public class PlatformServicesInfo {
         if (!StringUtils.ok(ir)) {
             throw new PlatformServiceException(Strings.get("internal.error", "System Property not set: " + SystemPropertyConstants.INSTALL_ROOT_PROPERTY));
         }
-        installRootDir = SmartFile.sanitize(new File(ir));
+        installRootDir = SmartFile.sanitize(Path.of(ir));
 
-        if (!installRootDir.isDirectory()) {
+        if (!Files.isDirectory(installRootDir)) {
             throw new PlatformServiceException(Strings.get("internal.error", "Not a directory: " + installRootDir));
         }
     }
@@ -176,9 +177,9 @@ public class PlatformServicesInfo {
         if (!StringUtils.ok(s)) {
             throw new PlatformServiceException(Strings.get("internal.error", "Can't get Asadmin script location"));
         }
-        asadminScript = SmartFile.sanitize(new File(s));
+        asadminScript = SmartFile.sanitize(Path.of(s));
 
-        if (!asadminScript.isFile()) {
+        if (!Files.isRegularFile(asadminScript)) {
             throw new PlatformServiceException(Strings.get("noAsadminScript", asadminScript));
         }
     }

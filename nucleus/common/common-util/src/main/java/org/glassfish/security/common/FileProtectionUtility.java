@@ -7,7 +7,7 @@ import static java.nio.file.Files.setPosixFilePermissions;
 import static java.nio.file.attribute.PosixFilePermission.OWNER_READ;
 import static java.nio.file.attribute.PosixFilePermission.OWNER_WRITE;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
@@ -32,12 +32,10 @@ public class FileProtectionUtility {
      * @param file The file to set permissions on
      * @throws IOException if an I/O error occurs
      */
-    public static void chmod0600(File file) throws IOException {
-        Path filePath = file.toPath();
-        
-        PosixFileAttributeView posixFileAttributeView = getFileAttributeView(filePath, PosixFileAttributeView.class);
+    public static void chmod0600(Path file) throws IOException {
+        PosixFileAttributeView posixFileAttributeView = getFileAttributeView(file, PosixFileAttributeView.class);
         if (posixFileAttributeView != null) {
-            setPosixFilePermissions(filePath, EnumSet.of(OWNER_READ, OWNER_WRITE));
+            setPosixFilePermissions(file, EnumSet.of(OWNER_READ, OWNER_WRITE));
         }
     }
 

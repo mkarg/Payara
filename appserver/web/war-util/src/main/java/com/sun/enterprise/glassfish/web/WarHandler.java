@@ -173,10 +173,10 @@ public class WarHandler extends AbstractArchiveHandler {
             }
             cloader.addRepository("WEB-INF/classes/", classesPath);
             if (context.getScratchDir("ejb") != null) {
-                cloader.addRepository(context.getScratchDir("ejb").toURI().toURL().toString().concat("/"));
+                cloader.addRepository(context.getScratchDir("ejb").toUri().toURL().toString().concat("/"));
             }
             if (context.getScratchDir("jsp") != null) {
-                cloader.setWorkDir(context.getScratchDir("jsp"));
+                cloader.setWorkDir(context.getScratchDir("jsp").toFile());
             }
 
              // add libraries referenced from manifest
@@ -355,7 +355,7 @@ public class WarHandler extends AbstractArchiveHandler {
 
         if (value == null) {
             Boolean domainCRS = null;
-            File defaultContextXml = new File(serverEnvironment.getInstanceRoot(), DEFAULT_CONTEXT_XML);
+            File defaultContextXml = new File(serverEnvironment.getInstanceRoot().toFile(), DEFAULT_CONTEXT_XML);
             if (defaultContextXml.exists()) {
                 ContextXmlParser parser = new ContextXmlParser(defaultContextXml);
                 domainCRS = parser.getClearReferencesStatic();
@@ -372,7 +372,7 @@ public class WarHandler extends AbstractArchiveHandler {
                         Boolean csr = null;
                         Property prop = vsBean.getProperty("contextXmlDefault");
                         if (prop != null) {
-                            File contextXml = new File(serverEnvironment.getInstanceRoot(),
+                            File contextXml = new File(serverEnvironment.getInstanceRoot().toFile(),
                                     prop.getValue());
                             if (contextXml.exists()) {  // vs context.xml
                                 ContextXmlParser parser = new ContextXmlParser(contextXml);

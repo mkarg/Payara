@@ -248,7 +248,7 @@ public class SetEjbInvokerConfigurationCommand implements AdminCommand {
     }
 
     public void disableEjbInvoker(ActionReport report) {
-        Path endPointsPath = serverEnvironment.getInstanceRoot().toPath().resolve(ENDPOINTS_DIR);
+        Path endPointsPath = serverEnvironment.getInstanceRoot().resolve(ENDPOINTS_DIR);
         Path ejbInvokerPath = endPointsPath.resolve(EJB_INVOKER_APP);
 
         AutoUndeploymentOperation autoUndeploymentOperation = AutoUndeploymentOperation.newInstance(
@@ -271,7 +271,7 @@ public class SetEjbInvokerConfigurationCommand implements AdminCommand {
     }
 
     public void enableEjbInvoker(ActionReport report) {
-        Path endPointsPath = serverEnvironment.getInstanceRoot().toPath().resolve(ENDPOINTS_DIR);
+        Path endPointsPath = serverEnvironment.getInstanceRoot().resolve(ENDPOINTS_DIR);
         Path ejbInvokerPath = endPointsPath.resolve(EJB_INVOKER_APP);
         Config targetConfig = targetUtil.getConfig(target);
         EjbInvokerConfiguration configuration = targetConfig.getExtensionByType(EjbInvokerConfiguration.class);

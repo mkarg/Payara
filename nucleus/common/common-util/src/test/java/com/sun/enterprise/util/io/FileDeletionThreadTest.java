@@ -73,7 +73,7 @@ public class FileDeletionThreadTest {
     @Test
     public void testDirectoryDeletion() {
         FileDeletionThread fileDeletionThread = new FileDeletionThread();
-        fileDeletionThread.add(dirToDelete.toFile());
+        fileDeletionThread.add(dirToDelete);
 
         assertThat("Temp directory to delete does not exist.", Files.exists(dirToDelete), is(true));
         fileDeletionThread.run();

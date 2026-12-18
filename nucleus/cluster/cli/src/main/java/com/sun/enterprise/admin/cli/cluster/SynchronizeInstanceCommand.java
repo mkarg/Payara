@@ -62,6 +62,7 @@ import com.sun.enterprise.util.cluster.SyncRequest;
 import com.sun.enterprise.util.io.FileUtils;
 import org.glassfish.common.util.admin.AuthTokenManager;
 import org.glassfish.hk2.api.PerLookup;
+import java.nio.file.Path;
 
 /**
  * Synchronize a local server instance.
@@ -115,11 +116,11 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
      */
     protected boolean synchronizeInstance() throws CommandException {
 
-        File dasProperties = getServerDirs().getDasPropertiesFile();
+        Path dasProperties = getServerDirs().getDasPropertiesFile();
         if (logger.isLoggable(Level.FINER))
             logger.finer("das.properties: " + dasProperties);
 
-        if (!dasProperties.exists()) {
+        if (!Files.exists(dasProperties)) {
             logger.info(
                 Strings.get("Sync.noDASConfigured", dasProperties.toString()));
             return false;
@@ -140,7 +141,7 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
         }
 
         syncCmd = new RemoteCLICommand("_synchronize-files", programOpts, env);
-        syncCmd.setFileOutputDirectory(instanceDir);
+        syncCmd.setFileOutputDirectory(instanceDir.toFile());
 
         /*
          * The sync state file records the fact that we're in the middle
@@ -148,12 +149,12 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
          * If we crash, it will be left behind, and the next sync attempt
          * will notice it and force a full sync.
          */
-        File syncState = new File(instanceDir, SYNC_STATE_FILE);
+        java.nio.file.Path syncState = instanceDir.resolve(SYNC_STATE_FILE);
 
         boolean doFullSync = false;
-        if (sync.equals("normal") && syncState.exists()) {
+        if (sync.equals("normal") && java.nio.file.Files.exists(syncState)) {
             String lastSync = DateFormat.getDateTimeInstance().format(
-                                new Date(syncState.lastModified()));
+                                new Date(syncState.toFile().lastModified()));
             logger.info(Strings.get("Sync.fullRequired", lastSync));
             doFullSync = true;
         }
@@ -165,7 +166,8 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
          * synchronization attempt), that's fine.
          */
         try {
-            syncState.createNewFile();
+            java.nio.file.Files.createFile(syncState);
+        } catch (java.nio.file.FileAlreadyExistsException ex) {
         } catch (IOException ex) {
             logger.warning(
                 Strings.get("Sync.cantCreateSyncState", syncState));
@@ -188,11 +190,10 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
             removeSubdirectory("endpoints");
         }
 
-        File domainXml =
-                    new File(new File(instanceDir, "config"), "domain.xml");
-        long dtime = domainXml.exists() ? domainXml.lastModified() : -1;
-        File docroot = new File(instanceDir, "docroot");
-        File endpoints = new File(instanceDir, "endpoints");
+        java.nio.file.Path domainXml = instanceDir.resolve("config").resolve("domain.xml");
+        long dtime = java.nio.file.Files.exists(domainXml) ? domainXml.toFile().lastModified() : -1;
+        java.nio.file.Path docroot = instanceDir.resolve("docroot");
+        java.nio.file.Path endpoints = instanceDir.resolve("endpoints");
 
         CommandException exc = null;
         try {
@@ -206,11 +207,14 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
              * Was domain.xml updated?
              * If not, we're all done.
              */
-            if (domainXml.lastModified() == dtime) {
+            if (domainXml.toFile().lastModified() == dtime) {
                 if (logger.isLoggable(Level.FINE))
                     logger.fine(Strings.get("Sync.alreadySynced"));
-                if (!syncState.delete())
+                try {
+                    java.nio.file.Files.delete(syncState);
+                } catch (java.io.IOException e) {
                     logger.warning(Strings.get("Sync.cantDeleteSyncState", syncState));
+                }
                 /*
                  * Note that we earlier marked the token for reuse.  It's OK
                  * to return immediately here with the DAS still willing to
@@ -232,17 +236,17 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
              * have to unzip them in the applications
              * directory.
              */
-            File appsDir = new File(instanceDir, "applications");
-            File archiveDir = new File(appsDir, "__internal");
-            for (File adir : FileUtils.listFiles(archiveDir)) {
-                File[] af = FileUtils.listFiles(adir);
+            java.nio.file.Path appsDir = instanceDir.resolve("applications");
+            java.nio.file.Path archiveDir = appsDir.resolve("__internal");
+            for (java.io.File adir : FileUtils.listFiles(archiveDir.toFile())) {
+                java.io.File[] af = FileUtils.listFiles(adir);
                 if (af.length != 1) {
                     if (logger.isLoggable(Level.FINER))
                         logger.log(Level.FINER, "IGNORING {0}, # files {1}", new Object[]{adir, af.length});
                     continue;
                 }
                 File archive = af[0];
-                File appDir = new File(appsDir, adir.getName());
+                File appDir = appsDir.resolve(adir.getName()).toFile();
                 if (logger.isLoggable(Level.FINER))
                     logger.log(Level.FINER, "UNZIP {0} TO {1}", new Object[]{archive, appDir});
                 try {
@@ -250,7 +254,7 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
                 } catch (Exception ex) { }
             }
 
-            FileUtils.whack(archiveDir);
+            FileUtils.whack(archiveDir.toFile());
 
             /*
              * Next, the libraries.
@@ -287,12 +291,12 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
             sr = new SyncRequest();
             sr.instance = instanceName;
             sr.dir = "config-specific";
-            File configDir = new File(instanceDir, "config");
-            if(configDir.exists()) {
-                for (File f : Objects.requireNonNull(configDir.listFiles())) {
+            java.nio.file.Path configDir = instanceDir.resolve("config");
+            if(java.nio.file.Files.exists(configDir)) {
+                for (java.io.File f : Objects.requireNonNull(configDir.toFile().listFiles())) {
                     if (!f.isDirectory())
                         continue;
-                    getFileModTimes(f, configDir, sr, SyncLevel.DIRECTORY);
+                    getFileModTimes(f, configDir.toFile(), sr, SyncLevel.DIRECTORY);
                 }
             }
             /*
@@ -328,12 +332,15 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
              * the sync state file so we'll do a full sync the next time.
              * If nothing has changed, allow the server to come up.
              */
-            if (domainXml.exists() && domainXml.lastModified() == dtime &&
-                    docroot.isDirectory() && endpoints.isDirectory()) {
+            if (java.nio.file.Files.exists(domainXml) && domainXml.toFile().lastModified() == dtime &&
+                    java.nio.file.Files.isDirectory(docroot) && java.nio.file.Files.isDirectory(endpoints)) {
                 // nothing changed and sync has completed at least once
-                if (!syncState.delete())
+                try {
+                    java.nio.file.Files.delete(syncState);
+                } catch (java.io.IOException e) {
                     logger.warning(
                         Strings.get("Sync.cantDeleteSyncState", syncState));
+                }
                 return false;
             }
             throw exc;
@@ -342,8 +349,11 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
         /*
          * Success!  Remove sync state file.
          */
-        if (!syncState.delete())
+        try {
+            java.nio.file.Files.delete(syncState);
+        } catch (java.io.IOException e) {
             logger.warning(Strings.get("Sync.cantDeleteSyncState", syncState));
+        }
         return true;
     }
 
@@ -355,10 +365,10 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
         SyncRequest sr = new SyncRequest();
         sr.instance = instanceName;
         sr.dir = dir;
-        File fdir = new File(instanceDir, dir);
-        if (!fdir.exists())
+        java.nio.file.Path fdir = instanceDir.resolve(dir);
+        if (!java.nio.file.Files.exists(fdir))
             return sr;
-        getFileModTimes(fdir, fdir, sr, level);
+        getFileModTimes(fdir.toFile(), fdir.toFile(), sr, level);
         return sr;
     }
 
@@ -407,7 +417,7 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
         File tempFile = null;
         try {
             tempFile = File.createTempFile("mt.", ".xml");
-            FileUtils.deleteOnExit(tempFile);
+            FileUtils.deleteOnExit(tempFile.toPath());
 
             JAXBContext context = JAXBContext.newInstance(SyncRequest.class);
             Marshaller marshaller = context.createMarshaller();
@@ -416,15 +426,15 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
             if (logger.isLoggable(Level.FINER))
                 marshaller.marshal(sr, System.out);
 
-            File syncdir = new File(instanceDir, sr.dir);
+            java.nio.file.Path syncdir = instanceDir.resolve(sr.dir);
             if (logger.isLoggable(Level.FINER))
                 logger.finer("Sync directory: " + syncdir);
 
             // Determine if this is a docker node
             boolean dockerNode = false;
-            File nodePropertiesFile = getServerDirs().getNodePropertiesFile();
+            Path nodePropertiesFile = getServerDirs().getNodePropertiesFile();
 
-            if (nodePropertiesFile.exists()) {
+            if (Files.exists(nodePropertiesFile)) {
                 Properties nodeProperties = getNodeProperties(nodePropertiesFile);
                 dockerNode = Boolean.valueOf(nodeProperties.getProperty(CLIConstants.K_DOCKER_NODE, "false"));
             }
@@ -475,10 +485,10 @@ public class SynchronizeInstanceCommand extends LocalInstanceCommand {
      * Remove the named subdirectory of the instance directory.
      */
     private void removeSubdirectory(String name) {
-        File subdir = new File(instanceDir, name);
+        java.nio.file.Path subdir = instanceDir.resolve(name);
         if (logger.isLoggable(Level.FINER))
             logger.finer("Removing: " + subdir);
-        FileUtils.whack(subdir);
+        FileUtils.whack(subdir.toFile());
     }
 
     /**

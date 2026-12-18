@@ -151,7 +151,7 @@ public class RuntimeInfo implements AdminCommand {
 
     private void setDasName() {
         try {
-            String name = env.getInstanceRoot().getName();
+            String name = env.getInstanceRoot().getFileName().toString();
             top.addProperty("domain_name", name);
         }
         catch (Exception ex) {

@@ -47,6 +47,7 @@ import com.sun.enterprise.universal.glassfish.ASenvPropertyReader;
 import com.sun.enterprise.util.SystemPropertyConstants;
 
 import java.io.*;
+import java.nio.file.Path;
 import java.util.*;
 
 import org.glassfish.api.admin.RuntimeType;
@@ -90,7 +91,7 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
     public static final String DEFAULT_ADMIN_CONSOLE_CONTEXT_ROOT = "/admin";
     public static final String DEFAULT_ADMIN_CONSOLE_APP_NAME     = "__admingui"; //same as folder
 
-    private /*almost final*/ File root;
+    private /*almost final*/ Path root;
     private /*almost final*/ boolean verbose;
     private /*almost final*/ boolean debug;
     private ASenvPropertyReader asenv;
@@ -107,10 +108,10 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
     public ServerEnvironmentImpl() {
     }
 
-    public ServerEnvironmentImpl(File root) {
-        // the getParentFile() that we do later fails to work correctly if
-        // root is for example "new File(".")
-        this.root = root.getAbsoluteFile();
+    public ServerEnvironmentImpl(Path root) {
+        // the getParent() that we do later fails to work correctly if
+        // root is for example "Path.of(".")"
+        this.root = root.toAbsolutePath();
         asenv = new ASenvPropertyReader();
     }
 
@@ -134,13 +135,13 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
                 installRoot = System.getProperty("user.dir");
             }
         }
-        asenv = new ASenvPropertyReader(new File(installRoot));
+        asenv = new ASenvPropertyReader(Path.of(installRoot));
 
         // default
         if(this.root==null) {
             String envVar = System.getProperty(INSTANCE_ROOT_PROP_NAME);
             if (envVar!=null) {
-                root = new File(envVar);
+                root = Path.of(envVar);
             } else {
                 String instanceRoot = startupContext.getArguments().getProperty(INSTANCE_ROOT_PROP_NAME);
                 if (instanceRoot == null) {
@@ -149,7 +150,7 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
                     // with earlier code, we use installRoot as instanceRoot.
                     instanceRoot = installRoot;
                 }
-                root = new File(instanceRoot);
+                root = Path.of(instanceRoot);
             }
         }
 
@@ -163,17 +164,17 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
          * in a debugger
          * createGlassFish(gfKernel, habitat, gfProps.getProperties())
          */
-        asenv.getProps().put(SystemPropertyConstants.INSTANCE_ROOT_PROPERTY, root.getAbsolutePath());
+        asenv.getProps().put(SystemPropertyConstants.INSTANCE_ROOT_PROPERTY, root.toAbsolutePath().toString());
         for (Map.Entry<String, String> entry : asenv.getProps().entrySet()) {
 
-            if(entry.getValue() == null) // don't NPE File ctor
+            if(entry.getValue() == null) // don't NPE Path factory
                 continue;
 
-            File location = new File(entry.getValue());
+            Path location = Path.of(entry.getValue());
             if (!location.isAbsolute()) {
-                location = new File(asenv.getProps().get(SystemPropertyConstants.INSTANCE_ROOT_PROPERTY), entry.getValue());
+                location = Path.of(asenv.getProps().get(SystemPropertyConstants.INSTANCE_ROOT_PROPERTY), entry.getValue());
             }
-            System.setProperty(entry.getKey(), location.getAbsolutePath());
+            System.setProperty(entry.getKey(), location.toAbsolutePath().toString());
         }
 
         Properties args = startupContext.getArguments();
@@ -185,7 +186,7 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
         String s = args.getProperty("-domainname");
 
         if (!ok(s)) {
-            s = root.getName();
+            s = root.getFileName().toString();
         }
         domainName = s;
 
@@ -228,7 +229,7 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
     }
 
     @Override
-    public File getInstanceRoot() {
+    public Path getInstanceRoot() {
         return root;
     }
 
@@ -242,8 +243,8 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
      * Normally {@code ROOT/config}
      */
     @Override
-    public File getConfigDirPath() {
-        return new File(root,kConfigDirName);
+    public Path getConfigDirPath() {
+        return root.resolve(kConfigDirName);
     }
 
     /**
@@ -251,8 +252,8 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
      * Normally {@code ROOT/applications}
      */
     @Override
-    public File getApplicationRepositoryPath() {
-        return new File(root,kRepositoryDirName);
+    public Path getApplicationRepositoryPath() {
+        return root.resolve(kRepositoryDirName);
     }
 
     /**
@@ -260,15 +261,15 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
      * Normally {@code ROOT/generated}
      */
     @Override
-    public File getApplicationStubPath() {
-        return new File(root,kGeneratedDirName);
+    public Path getApplicationStubPath() {
+        return root.resolve(kGeneratedDirName);
     }
 
     /**
      * Gets the <tt>init.conf</tt> file.
      */
-    public File getInitFilePath() {
-        return new File(getConfigDirPath(),kInitFileName);
+    public Path getInitFilePath() {
+        return getConfigDirPath().resolve(kInitFileName);
     }
 
     /**
@@ -276,19 +277,19 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
      * Normally {@code ROOT/lib}
      */
     @Override
-    public File getLibPath() {
-        return new File(root,"lib");
+    public Path getLibPath() {
+        return root.resolve("lib");
 
     }
 
     @Override
-    public File getApplicationEJBStubPath() {
-        return new File(getApplicationStubPath(), kEJBStubDirName);
+    public Path getApplicationEJBStubPath() {
+        return getApplicationStubPath().resolve(kEJBStubDirName);
     }
 
     @Override
-    public File getApplicationGeneratedXMLPath() {
-        return new File(getApplicationStubPath(),kGeneratedXMLDirName);
+    public Path getApplicationGeneratedXMLPath() {
+        return getApplicationStubPath().resolve(kGeneratedXMLDirName);
     }
 
     /**
@@ -297,8 +298,8 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
      * should lie in the same folder.
      */
     @Override
-    public File getApplicationCompileJspPath() {
-        return new File(getApplicationStubPath(),kCompileJspDirName);
+    public Path getApplicationCompileJspPath() {
+        return getApplicationStubPath().resolve(kCompileJspDirName);
     }
 
     /**
@@ -306,8 +307,8 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
      * deployed on this instance.
      */
     @Override
-    public File getApplicationPolicyFilePath() {
-        return new File(getApplicationStubPath(),kPolicyFileDirName);
+    public Path getApplicationPolicyFilePath() {
+        return getApplicationStubPath().resolve(kPolicyFileDirName);
     }
 
     /**
@@ -315,8 +316,8 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
      * Normally {@code ROOT/generated/altdd}
      */
     @Override
-    public File getApplicationAltDDPath() {
-        return new File(getApplicationStubPath(), kAppAltDDDirName);
+    public Path getApplicationAltDDPath() {
+        return getApplicationStubPath().resolve(kAppAltDDDirName);
     }
 
     /**
@@ -339,28 +340,28 @@ public class ServerEnvironmentImpl implements ServerEnvironment, PostConstruct {
      *  name of admin console application) should be found. Thus by default,
      *  it should be: [install-dir]/lib/install/applications. No attempt is made
      *  to check if this location is readable or writable.
-     *  @return java.io.File representing parent folder for admin console application
+     *  @return Path representing parent folder for admin console application
      *   Never returns a null
      */
-    public File getDefaultAdminConsoleFolderOnDisk() {
-        File install = new File(asenv.getProps().get(SystemPropertyConstants.INSTALL_ROOT_PROPERTY));
-        File agp = new File(new File(new File(install, "lib"), "install"), kRepositoryDirName);
+    public Path getDefaultAdminConsoleFolderOnDisk() {
+        Path install = Path.of(asenv.getProps().get(SystemPropertyConstants.INSTALL_ROOT_PROPERTY));
+        Path agp = install.resolve("lib").resolve("install").resolve(kRepositoryDirName);
         return (agp);
     }
 
     @Override
-    public File getMasterPasswordFile() {
-        return new File (getConfigDirPath(), "master-password");
+    public Path getMasterPasswordFile() {
+        return getConfigDirPath().resolve("master-password");
     }
 
     @Override
-    public File getJKS() {
-        return new File (getConfigDirPath(), "keystore.p12");
+    public Path getJKS() {
+        return getConfigDirPath().resolve("keystore.p12");
     }
 
     @Override
-    public File getTrustStore() {
-        return new File(getConfigDirPath(), "cacerts.p12");
+    public Path getTrustStore() {
+        return getConfigDirPath().resolve("cacerts.p12");
     }
 
     private Status status=Status.starting;

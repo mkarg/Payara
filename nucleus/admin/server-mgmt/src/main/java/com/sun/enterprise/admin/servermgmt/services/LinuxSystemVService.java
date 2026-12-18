@@ -55,6 +55,9 @@ import java.util.LinkedList;
 import java.util.List;
 
 import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
 
 /**
  *
@@ -63,7 +66,7 @@ import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
 public class LinuxSystemVService extends NonSMFServiceAdapter {
 
     private String targetName;
-    File target;
+    Path target;
     private static final String TEMPLATE_FILE_NAME = "linux-service.template";
     private final List<File> killDirs = new ArrayList<File>();
     private final List<File> startDirs = new ArrayList<File>();
@@ -107,7 +110,7 @@ public class LinuxSystemVService extends NonSMFServiceAdapter {
     public final void createServiceInternal() {
         try {
             handlePreExisting(info.force);
-            ServicesUtils.tokenReplaceTemplateAtDestination(getTokenMap(), getTemplateFile().getPath(), target.getPath());
+            ServicesUtils.tokenReplaceTemplateAtDestination(getTokenMap(), getTemplateFile().toString(), target.toString());
             trace("Target file written: " + target);
             trace("**********   Object Dump  **********\n" + this.toString());
 
@@ -149,13 +152,13 @@ public class LinuxSystemVService extends NonSMFServiceAdapter {
                 info.type.toString(),
                 target,
                 getServiceUser(),
-                target.getName());
+                target.getFileName().toString());
     }
 
     // called by outside caller (createService)
     @Override
     public final void writeReadmeFile(String msg) {
-        File f = new File(getServerDirs().getServerDir(), README);
+        Path f = getServerDirs().getServerDir().resolve(README);
 
         ServicesUtils.appendTextToFile(f, msg);
     }
@@ -168,11 +171,11 @@ public class LinuxSystemVService extends NonSMFServiceAdapter {
     @Override
     public final String getLocationArgsStart() {
         if (isDomain()) {
-            return " --domaindir " + getServerDirs().getServerParentDir().getPath() + " ";
+            return " --domaindir " + getServerDirs().getServerParentDir().toString() + " ";
         }
         else {
-            return " --nodedir " + getServerDirs().getServerGrandParentDir().getPath()
-                    + " --node " + getServerDirs().getServerParentDir().getName() + " ";
+            return " --nodedir " + getServerDirs().getServerGrandParentDir().toString()
+                    + " --node " + getServerDirs().getServerParentDir().getFileName().toString() + " ";
         }
     }
 
@@ -258,32 +261,37 @@ public class LinuxSystemVService extends NonSMFServiceAdapter {
     }
 
     private void checkFileSystem() {
-        File initd = new File(INITD);
+        Path initd = Path.of(INITD);
         checkDir(initd, "no_initd");
     }
 
     /**
      * Make sure that the dir exists and that we can write into it
      */
-    private void checkDir(File dir, String notDirMsg) {
-        if (!dir.isDirectory())
+    private void checkDir(Path dir, String notDirMsg) {
+        if (!Files.isDirectory(dir))
             throw new RuntimeException(Strings.get(notDirMsg, dir));
 
-        if (!dir.canWrite())
+        if (!Files.isWritable(dir))
             throw new RuntimeException(Strings.get("no_write_dir", dir));
     }
 
     private void handlePreExisting(boolean force) {
         if (isPreExisting() && force) {
-                boolean result = target.delete();
-                if (!result || isPreExisting()) {
-                    throw new RuntimeException(Strings.get("services.alreadyCreated", target, "rm"));
-                }
+            try {
+                Files.delete(target);
+            }
+            catch (IOException ioex) {
+                throw new RuntimeException(Strings.get("services.alreadyCreated", target, "rm"));
+            }
+            if (isPreExisting()) {
+                throw new RuntimeException(Strings.get("services.alreadyCreated", target, "rm"));
+            }
         }
     }
 
     private boolean isPreExisting() {
-        return target.isFile();
+        return Files.isRegularFile(target);
     }
 
     private void install() throws ProcessManagerException {
@@ -292,8 +300,12 @@ public class LinuxSystemVService extends NonSMFServiceAdapter {
 
     // meant to be overridden bu subclasses
     int uninstall() {
-        if (target.delete())
+        try {
+            Files.delete(target);
             trace("Deleted " + target);
+        }
+        catch (IOException ioex) {
+        }
 
         return deleteLinks();
     }
@@ -341,7 +353,7 @@ public class LinuxSystemVService extends NonSMFServiceAdapter {
         String[] cmds = new String[4];
         cmds[0] = "ln";
         cmds[1] = "-s";
-        cmds[2] = target.getAbsolutePath();
+        cmds[2] = target.toAbsolutePath().toString();
 
         createLinks(cmds, kFile, killDirs);
         createLinks(cmds, sFile, startDirs);
@@ -393,7 +405,7 @@ public class LinuxSystemVService extends NonSMFServiceAdapter {
 
     private void setTarget() {
         targetName = "payara_" + info.serverDirs.getServerName();
-        target = new File(INITD + "/" + targetName);
+        target = Path.of(INITD, targetName);
         kFile = "K" + info.kPriority + targetName;
         sFile = "S" + info.sPriority + targetName;
     }

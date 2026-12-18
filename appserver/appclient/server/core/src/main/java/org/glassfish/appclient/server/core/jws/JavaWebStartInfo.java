@@ -656,7 +656,7 @@ public class JavaWebStartInfo implements ConfigListener {
      */
     private static URI rootForGeneratedSubmoduleJAR(final DeploymentContext dc,
             final AppClientDeployerHelper helper) {
-        final File f = new File(dc.getScratchDir("xml").getParentFile(), 
+        final File f = new File(dc.getScratchDir("xml").toFile().getParentFile(), 
                 NamingConventions.anchorSubpathForNestedClient(helper.appName(dc)));
         return f.toURI();
     }
@@ -673,7 +673,7 @@ public class JavaWebStartInfo implements ConfigListener {
          */
         final File rootForSignedFilesInApp = helper.rootForSignedFilesInApp();
         mkdirs(rootForSignedFilesInApp);
-        final URI unsignedFileURIRelativeToXMLDir = dc.getScratchDir("xml").getParentFile().toURI().
+        final URI unsignedFileURIRelativeToXMLDir = dc.getScratchDir("xml").toFile().getParentFile().toURI().
                 relativize(unsignedFile.toURI());
         final URI signedFileURI = rootForSignedFilesInApp.toURI().resolve(unsignedFileURIRelativeToXMLDir);
         return new File(signedFileURI);

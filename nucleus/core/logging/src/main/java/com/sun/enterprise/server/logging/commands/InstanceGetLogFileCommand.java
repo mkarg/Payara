@@ -100,7 +100,7 @@ public class InstanceGetLogFileCommand implements AdminCommand {
                     URI.create(logFile.getName()),
                     "files",
                     props,
-                    logFile);
+                    logFile.toPath());
         }
         catch (Exception e) {
             final String errorMsg = localStrings.getLocalString(

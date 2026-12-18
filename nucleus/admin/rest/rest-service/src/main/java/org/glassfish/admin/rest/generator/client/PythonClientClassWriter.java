@@ -89,7 +89,7 @@ class PythonClientClassWriter implements ClientClassWriter {
         this.className = className;
 
         packageDir = baseDirectory;
-        FileUtils.deleteOnExit(packageDir);
+        FileUtils.deleteOnExit(packageDir.toPath());
         boolean success = packageDir.exists() || packageDir.mkdirs();
         if (!success) {
             throw new RuntimeException("Unable to create output directory"); // i18n
@@ -181,7 +181,7 @@ class PythonClientClassWriter implements ClientClassWriter {
                 if (!classFile.createNewFile()) {
                     throw new RuntimeException("Unable to create new file"); //i18n
                 }
-                FileUtils.deleteOnExit(classFile);
+                FileUtils.deleteOnExit(classFile.toPath());
                 writer = Files.newBufferedWriter(classFile.toPath());
                 writer.append(source.toString());
             } catch (IOException ioe) {

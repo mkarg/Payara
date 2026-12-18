@@ -379,7 +379,7 @@ public class JWSACCMain implements Runnable {
      private static File writeTextToTempFile(String content, String prefix, String suffix, boolean retainTempFiles) throws IOException, FileNotFoundException {
         File result = File.createTempFile(prefix, suffix);
         if ( ! retainTempFiles) {
-            FileUtils.deleteOnExit(result);
+            FileUtils.deleteOnExit(result.toPath());
         }
         try (BufferedWriter wtr = Files.newBufferedWriter(result.toPath())){
             wtr.write(content);

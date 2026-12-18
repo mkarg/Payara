@@ -44,11 +44,13 @@ import com.sun.enterprise.util.OS;
 import com.sun.enterprise.util.ObjectAnalyzer;
 import com.sun.enterprise.util.io.ServerDirs;
 
-import java.io.File;
 
 import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
 
 /**
  * Implementation of create-service and delete-service for SystemD based Linux systems.
@@ -58,7 +60,7 @@ import java.util.stream.Collectors;
 public class LinuxSystemDService extends NonSMFServiceAdapter {
 
     private String targetName;
-    File target;
+    Path target;
     private static final String TEMPLATE_FILE_NAME = "linux-systemd-service.template";
 
     static boolean apropos() {
@@ -90,13 +92,13 @@ public class LinuxSystemDService extends NonSMFServiceAdapter {
     @Override
     public final void createServiceInternal() {
         try {
-            getTokenMap().put(PID_FILE_TN, info.serverDirs.getPidFile().getPath());
+            getTokenMap().put(PID_FILE_TN, info.serverDirs.getPidFile().toString());
             getTokenMap().put(SERVICE_PROPERTIES_TN, formatAsServiceEnvironmentRecords(tokensAndValues()));
             handlePreExisting(info.force);
             if (info.dryRun) {
                 trace(Strings.get("dryrun"));
             } else {
-                ServicesUtils.tokenReplaceTemplateAtDestination(getTokenMap(), getTemplateFile().getPath(), target.getPath());
+                ServicesUtils.tokenReplaceTemplateAtDestination(getTokenMap(), getTemplateFile().toString(), target.toString());
                 trace("Target file written: " + target);
                 trace("**********   Object Dump  **********\n" + this.toString());
                 install();
@@ -133,13 +135,13 @@ public class LinuxSystemDService extends NonSMFServiceAdapter {
                 info.type.toString(),
                 target,
                 getServiceUser(),
-                target.getName());
+                target.getFileName().toString());
     }
 
     // called by outside caller (createService)
     @Override
     public final void writeReadmeFile(String msg) {
-        File f = new File(getServerDirs().getServerDir(), README);
+        Path f = getServerDirs().getServerDir().resolve(README);
 
         ServicesUtils.appendTextToFile(f, msg);
     }
@@ -152,10 +154,10 @@ public class LinuxSystemDService extends NonSMFServiceAdapter {
     @Override
     public final String getLocationArgsStart() {
         if (isDomain()) {
-            return " --domaindir " + getServerDirs().getServerParentDir().getPath() + " ";
+            return " --domaindir " + getServerDirs().getServerParentDir().toString() + " ";
         } else {
-            return " --nodedir " + getServerDirs().getServerGrandParentDir().getPath()
-                    + " --node " + getServerDirs().getServerParentDir().getName() + " ";
+            return " --nodedir " + getServerDirs().getServerGrandParentDir().toString()
+                    + " --node " + getServerDirs().getServerParentDir().getFileName().toString() + " ";
         }
     }
 
@@ -169,34 +171,39 @@ public class LinuxSystemDService extends NonSMFServiceAdapter {
     ///////////////////////////////////////////////////////////////////////
 
     private void checkFileSystem() {
-        File configDir = new File(SYSTEMD_CONFIG_DIR);
+        Path configDir = Path.of(SYSTEMD_CONFIG_DIR);
         checkDir(configDir, "no_systemd");
     }
 
     /**
      * Make sure that the dir exists and that we can write into it
      */
-    private void checkDir(File dir, String notDirMsg) {
-        if (!dir.isDirectory()) {
+    private void checkDir(Path dir, String notDirMsg) {
+        if (!Files.isDirectory(dir)) {
             throw new RuntimeException(Strings.get(notDirMsg, dir));
         }
 
-        if (!dir.canWrite()) {
+        if (!Files.isWritable(dir)) {
             throw new RuntimeException(Strings.get("no_write_dir", dir));
         }
     }
 
     private void handlePreExisting(boolean force) {
         if (isPreExisting() && force) {
-            boolean result = target.delete();
-            if (!result || isPreExisting()) {
+            try {
+                Files.delete(target);
+            }
+            catch (IOException ioex) {
+                throw new RuntimeException(Strings.get("services.alreadyCreated", target, "rm"));
+            }
+            if (isPreExisting()) {
                 throw new RuntimeException(Strings.get("services.alreadyCreated", target, "rm"));
             }
         }
     }
 
     private boolean isPreExisting() {
-        return target.isFile();
+        return Files.isRegularFile(target);
     }
 
     private void install() throws ProcessManagerException {
@@ -206,8 +213,13 @@ public class LinuxSystemDService extends NonSMFServiceAdapter {
     int uninstall() {
         if (info.dryRun) {
             dryRun("Would have deleted: " + target);
-        } else if (target.delete()) {
-            trace("Deleted " + target);
+        } else {
+            try {
+                Files.delete(target);
+                trace("Deleted " + target);
+            }
+            catch (IOException ioex) {
+            }
         }
 
         return 0;
@@ -215,7 +227,7 @@ public class LinuxSystemDService extends NonSMFServiceAdapter {
 
     private void setTarget() {
         targetName = "payara_" + info.serverDirs.getServerName() + ".service";
-        target = new File(SYSTEMD_CONFIG_DIR, targetName);
+        target = Path.of(SYSTEMD_CONFIG_DIR, targetName);
     }
 
     private String formatAsServiceEnvironmentRecords(Map<String, String> tokensAndValues) {

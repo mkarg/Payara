@@ -44,9 +44,13 @@ package com.sun.enterprise.util.io;
 import com.sun.enterprise.universal.glassfish.ASenvPropertyReader;
 import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import com.sun.enterprise.util.SystemPropertyConstants;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A class for keeping track of the directories that a domain lives in and under.
@@ -68,26 +72,26 @@ public final class DomainDirs {
      * This constructor is used when both the name of the domain is known and
      * the domains-dir is known.
      */
-    public DomainDirs(File domainsDir, String domainName) throws IOException {
+    public DomainDirs(Path domainsDir, String domainName) throws IOException {
 
         if (domainsDir == null) {
             domainsDir = getDefaultDomainsDir();
         }
 
-        if (!domainsDir.isDirectory()) {
+        if (!Files.isDirectory(domainsDir)) {
             throw new IOException(strings.get("Domain.badDomainsDir", domainsDir));
         }
 
-        File domainDir;
+        Path domainDir;
 
         if (domainName != null) {
-            domainDir = new File(domainsDir, domainName);
+            domainDir = domainsDir.resolve(domainName);
         }
         else {
             domainDir = getTheOneAndOnlyDir(domainsDir);
         }
 
-        if (!domainDir.isDirectory()) {
+        if (!Files.isDirectory(domainDir)) {
             throw new IOException(strings.get("Domain.badDomainDir", domainDir));
         }
 
@@ -100,7 +104,7 @@ public final class DomainDirs {
      * @param domainName
      * @throws IOException
      */
-    public DomainDirs(File domainDir) throws IOException {
+    public DomainDirs(Path domainDir) throws IOException {
         dirs = new ServerDirs(domainDir);
     }
 
@@ -123,11 +127,11 @@ public final class DomainDirs {
         return dirs.getServerName();
     }
 
-    public final File getDomainDir() {
+    public final Path getDomainDir() {
         return dirs.getServerDir();
     }
 
-    public final File getDomainsDir() {
+    public final Path getDomainsDir() {
         return dirs.getServerParentDir();
     }
 
@@ -144,7 +148,7 @@ public final class DomainDirs {
         }
     }
 
-    public static File getDefaultDomainsDir() throws IOException {
+    public static Path getDefaultDomainsDir() throws IOException {
         Map<String, String> systemProps = new ASenvPropertyReader().getProps();
         String defDomains =
                 systemProps.get(SystemPropertyConstants.DOMAINS_ROOT_PROPERTY);
@@ -153,41 +157,44 @@ public final class DomainDirs {
             throw new IOException(strings.get("Domain.noDomainsDir",
                     SystemPropertyConstants.DOMAINS_ROOT_PROPERTY));
 
-        return new File(defDomains);
+        return Path.of(defDomains);
 
     }
 
     ///////////////////////////////////////////////////////////////////////////
     ///////////           All Private Below           /////////////////////////
     ///////////////////////////////////////////////////////////////////////////
-    private File getTheOneAndOnlyDir(File parent) throws IOException {
+    private Path getTheOneAndOnlyDir(Path parent) throws IOException {
         // look for subdirs in the parent dir -- there must be one and only one
 
-        File[] files = parent.listFiles((File f) -> {
-            File config = new File(f, "config");
-            File dxml = new File(config, "domain.xml");
-            return f.isDirectory() && config.isDirectory() &&
-                    dxml.isFile();
-        });
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(parent)) {
+            files = stream.filter(f -> {
+                Path config = f.resolve("config");
+                Path dxml = config.resolve("domain.xml");
+                return Files.isDirectory(f) && Files.isDirectory(config) &&
+                        Files.isRegularFile(dxml);
+            }).collect(Collectors.toList());
+        }
 
-        if (files == null || files.length == 0)
+        if (files.isEmpty())
             throw new IOException(strings.get("Domain.noDomainDirs", parent));
         
-        File result = files[0];
+        Path result = files.get(0);
 
-        if(files.length > 1) {
+        if(files.size() > 1) {
             // ok we have more than 1 domain in the domains dir and no domain is specified
             // so first see if one is called domain1
             boolean foundDomain1 = false;
             StringBuilder names = new StringBuilder();
-            for(int i = 0 ; i < files.length; i++) {
-                if (files[i].getName().equals("domain1")) {
+            for(int i = 0 ; i < files.size(); i++) {
+                if (files.get(i).getFileName().toString().equals("domain1")) {
                     foundDomain1 = true;
-                    result = files[i];
+                    result = files.get(i);
                 }
                 if(i > 0)
                     names.append(", ");
-                names.append(files[i].getName());
+                names.append(files.get(i).getFileName().toString());
             }
             
             if (!foundDomain1)

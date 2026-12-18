@@ -43,6 +43,8 @@ package com.sun.enterprise.universal.process;
 import com.sun.enterprise.universal.io.SmartFile;
 import com.sun.enterprise.util.OS;
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 /**
@@ -59,7 +61,7 @@ public class JavaClassRunner {
             throw new IllegalArgumentException("classname was null");
 
         List<String> cmdline = new LinkedList<String>();
-        cmdline.add(javaExe.getPath());
+        cmdline.add(javaExe.toString());
 
         if(ok(classpath)) {
             cmdline.add("-cp");
@@ -85,7 +87,7 @@ public class JavaClassRunner {
         return s != null && s.length() > 0;
     }
 
-    private static final File javaExe;
+    private static final Path javaExe;
 
     static{
         String javaName = "java";
@@ -95,12 +97,12 @@ public class JavaClassRunner {
 
         final String    javaroot    = System.getProperty("java.home");
         final String    relpath     = "/bin/" + javaName;
-        final File      fhere       = new File(javaroot + relpath);
-        File            fthere      = new File(javaroot + "/.." + relpath);
+        final Path      fhere       = Path.of(javaroot + relpath);
+        Path            fthere      = Path.of(javaroot + "/.." + relpath);
 
-        if(fhere.isFile())
+        if(Files.isRegularFile(fhere))
             javaExe = SmartFile.sanitize(fhere);
-        else if(fthere.isFile())
+        else if(Files.isRegularFile(fthere))
             javaExe = SmartFile.sanitize(fthere);
         else
             javaExe = null;

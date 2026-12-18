@@ -45,6 +45,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -210,8 +211,8 @@ public class CheckpointHelper {
             return cachedFileName;
         }
 
-        public File getFile() {
-            return new File(parentDir, toString());
+        public Path getFile() {
+            return parentDir.toPath().resolve(toString());
         }
 
         public CheckpointFilename getForPayload(boolean inbound) {
@@ -248,7 +249,7 @@ public class CheckpointHelper {
         ObjectOutputStream oos = null;
         OutputStream fos = null;
         try {
-            fos = Files.newOutputStream(cf.getFile().toPath());
+            fos = Files.newOutputStream(cf.getFile());
             oos = factory.createObjectOutputStream(fos);
             oos.writeObject(checkpoint);
             oos.close();
@@ -265,17 +266,26 @@ public class CheckpointHelper {
             }
             try {fos.close();} catch (Exception ex) {
             }
-            File file = cf.getFile();
-            if (file.exists()) {
-                file.delete();;
+            Path file = cf.getFile();
+            try {
+                Files.deleteIfExists(file);
+            }
+            catch (IOException ex2) {
+                // ignore
             }
             file = cf.getForPayload(true).getFile();
-            if (file.exists()) {
-                file.delete();
+            try {
+                Files.deleteIfExists(file);
+            }
+            catch (IOException ex2) {
+                // ignore
             }
             file = cf.getForPayload(false).getFile();
-            if (file.exists()) {
-                file.delete();
+            try {
+                Files.deleteIfExists(file);
+            }
+            catch (IOException ex2) {
+                // ignore
             }
             throw e;
         }
@@ -286,7 +296,7 @@ public class CheckpointHelper {
         OutputStream fos = null;
         CheckpointFilename cf = CheckpointFilename.createAttachment(job, attachmentId);
         try {
-            fos = Files.newOutputStream(cf.getFile().toPath());
+            fos = Files.newOutputStream(cf.getFile());
             oos = factory.createObjectOutputStream(fos);
             oos.writeObject(data);
         } finally {
@@ -302,7 +312,7 @@ public class CheckpointHelper {
         ObjectInputStream ois = null;
         JobManager.Checkpoint checkpoint;
         try {
-            fis = Files.newInputStream(cf.getFile().toPath());
+            fis = Files.newInputStream(cf.getFile());
             ois = factory.createObjectInputStream(fis);
             checkpoint = (JobManager.Checkpoint) ois.readObject();
         } finally {
@@ -329,14 +339,14 @@ public class CheckpointHelper {
 
     public <T extends Serializable> T loadAttachment(Job job, String attachmentId) throws IOException, ClassNotFoundException {
         CheckpointFilename cf = CheckpointFilename.createAttachment(job, attachmentId);
-        File file = cf.getFile();
-        if (!file.exists()) {
+        Path file = cf.getFile();
+        if (!Files.exists(file)) {
             return null;
         }
         ObjectInputStream ois = null;
         InputStream fis = null;
         try {
-            fis = Files.newInputStream(cf.getFile().toPath());
+            fis = Files.newInputStream(cf.getFile());
             ois = factory.createObjectInputStream(fis);
             return (T) ois.readObject();
         } finally {
@@ -433,21 +443,21 @@ public class CheckpointHelper {
     }
 */
 
-    private void saveOutbound(Payload.Outbound outbound, File outboundFile) throws IOException {
-        OutputStream os = Files.newOutputStream(outboundFile.toPath());
+    private void saveOutbound(Payload.Outbound outbound, Path outboundFile) throws IOException {
+        OutputStream os = Files.newOutputStream(outboundFile);
         // Outbound saves text/plain with one part as text with no any details, force zip
         writePartsTo(outbound.parts(), os);
         outbound.resetDirty();
     }
 
-    private void loadOutbound(Outbound outbound, File outboundFile) throws IOException {
-        if (outbound == null || !outboundFile.exists()) {
+    private void loadOutbound(Outbound outbound, Path outboundFile) throws IOException {
+        if (outbound == null || !Files.exists(outboundFile)) {
             return;
         }
         Inbound outboundSource = loadInbound(outboundFile);
         Iterator<Part> parts = outboundSource.parts();
         File topDir = createTempDir("checkpoint");
-        FileUtils.deleteOnExit(topDir);
+        FileUtils.deleteOnExit(topDir.toPath());
         while (parts.hasNext()) {
             Part part = parts.next();
             File sourceFile = File.createTempFile("source", "", topDir);
@@ -460,18 +470,18 @@ public class CheckpointHelper {
         outbound.resetDirty();
     }
 
-    private void saveInbound(Payload.Inbound inbound, File inboundFile) throws IOException {
-        if (!inboundFile.exists()) { // not saved yet
-            OutputStream os = Files.newOutputStream(inboundFile.toPath());
+    private void saveInbound(Payload.Inbound inbound, Path inboundFile) throws IOException {
+        if (!Files.exists(inboundFile)) { // not saved yet
+            OutputStream os = Files.newOutputStream(inboundFile);
             writePartsTo(inbound.parts(), os);
         }
     }
 
-    private Inbound loadInbound(File inboundFile) throws IOException {
-        if (inboundFile == null || !inboundFile.exists()) {
+    private Inbound loadInbound(Path inboundFile) throws IOException {
+        if (inboundFile == null || !Files.exists(inboundFile)) {
             return null;
         }
-        InputStream is = Files.newInputStream(inboundFile.toPath());
+        InputStream is = Files.newInputStream(inboundFile);
         Inbound inboundSource = PayloadImpl.Inbound.newInstance("application/zip", is);
         return inboundSource;
     }

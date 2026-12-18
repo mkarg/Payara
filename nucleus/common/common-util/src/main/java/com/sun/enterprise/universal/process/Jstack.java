@@ -89,7 +89,7 @@ public class Jstack {
             if (jstackExe == null) {
                 return "";
             }
-            ProcessManager pm = new ProcessManager(jstackExe.getPath(), "-l", "" + pid);
+            ProcessManager pm = new ProcessManager(jstackExe.toString(), "-l", "" + pid);
             pm.setEcho(false);
             pm.execute();
             return pm.getStdout();

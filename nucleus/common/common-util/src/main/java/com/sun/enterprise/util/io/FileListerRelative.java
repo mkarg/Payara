@@ -41,7 +41,7 @@
 
 package com.sun.enterprise.util.io;
 
-import java.io.*;
+import java.nio.file.Path;
 
 /**
  *
@@ -50,7 +50,7 @@ import java.io.*;
  */
 public class FileListerRelative extends FileLister {
 
-    public FileListerRelative(File f) {
+    public FileListerRelative(Path f) {
         super(f);
     }
 

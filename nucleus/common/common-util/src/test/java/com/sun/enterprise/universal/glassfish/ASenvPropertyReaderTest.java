@@ -41,7 +41,7 @@
 
 package com.sun.enterprise.universal.glassfish;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Map;
 import org.junit.After;
 import org.junit.AfterClass;
@@ -62,9 +62,9 @@ public class ASenvPropertyReaderTest {
 
     @BeforeClass
     public static void setUpClass() throws Exception {
-        installDir = new File(
+        installDir = Path.of(
             ASenvPropertyReaderTest.class.getClassLoader().getResource
-            ("config/asenv.bat").getPath()).getParentFile().getParentFile();
+            ("config/asenv.bat").getPath()).getParent().getParent();
     }
 
     @AfterClass
@@ -85,5 +85,5 @@ public class ASenvPropertyReaderTest {
         //System.out.println(pr);
     }
     ASenvPropertyReader pr;
-    private static File installDir;
+    private static Path installDir;
 }

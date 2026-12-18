@@ -42,9 +42,12 @@ package com.sun.enterprise.util.io;
 
 import com.sun.enterprise.util.StringUtils;
 import com.sun.enterprise.util.SystemPropertyConstants;
-import java.io.*;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A class for keeping track of the directories that an instance lives in and under.
@@ -52,7 +55,7 @@ import java.io.IOException;
  * when working with invalid directories...
  *
  * Example:
- * new InstanceDirs(new File("/glassfish4/glassfish/nodes/mymachine/instance1"));
+ * new InstanceDirs(Path.of("/glassfish4/glassfish/nodes/mymachine/instance1"));
  *
  * getInstanceDir()   == /glassfish4/glassfish/nodes/mymachine/instance1
  * getNodeAgentDir()  == /glassfish4/glassfish/nodes/mymachine
@@ -72,7 +75,7 @@ public final class InstanceDirs {
      * @param instanceDir The instance's directory
      * @throws IOException If any error including not having a grandparent directory.
      */
-    public InstanceDirs(File theInstanceDir) throws IOException {
+    public InstanceDirs(Path theInstanceDir) throws IOException {
         dirs = new ServerDirs(theInstanceDir);
 
         if (dirs.getServerGrandParentDir() == null) {
@@ -91,33 +94,33 @@ public final class InstanceDirs {
         if (!StringUtils.ok(nodeDirParentPath))
             nodeDirParentPath = getNodeDirRootDefault();
 
-        File nodeDirParent = new File(nodeDirParentPath);
+        Path nodeDirParent = Path.of(nodeDirParentPath);
 
-        if (!nodeDirParent.isDirectory()) {
+        if (!Files.isDirectory(nodeDirParent)) {
             dirs = null;
             throw new IOException(Strings.get("InstanceDirs.noNodeParent"));
         }
 
-        File nodeDir;
+        Path nodeDir;
 
         if (StringUtils.ok(nodeDirName))
-            nodeDir = new File(nodeDirParent, nodeDirName);
+            nodeDir = nodeDirParent.resolve(nodeDirName);
         else
             nodeDir = getTheOneAndOnlyNode(nodeDirParent);
 
-        if (!nodeDir.isDirectory()) {
+        if (!Files.isDirectory(nodeDir)) {
             dirs = null;
             throw new IOException(Strings.get("InstanceDirs.badNodeDir", nodeDir));
         }
 
-        File instanceDir;
+        Path instanceDir;
 
         if (StringUtils.ok(instanceName))
-            instanceDir = new File(nodeDir, instanceName);
+            instanceDir = nodeDir.resolve(instanceName);
         else
             instanceDir = getTheOneAndOnlyInstance(nodeDir);
 
-        if (!instanceDir.isDirectory()) {
+        if (!Files.isDirectory(instanceDir)) {
             dirs = null;
             throw new IOException(Strings.get("InstanceDirs.badInstanceDir", instanceDir));
         }
@@ -127,54 +130,51 @@ public final class InstanceDirs {
         dirs = new ServerDirs(instanceDir);
     }
 
-    private File getTheOneAndOnlyNode(File parent) throws IOException {
+    private Path getTheOneAndOnlyNode(Path parent) throws IOException {
         // look for subdirs in the parent dir -- there must be one and only one
 
-        File[] files = parent.listFiles(new FileFilter() {
-
-            public boolean accept(File f) {
-                return f != null && f.isDirectory();
-            }
-        });
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(parent)) {
+            files = stream.filter(f -> Files.isDirectory(f)).collect(Collectors.toList());
+        }
 
         // ERROR:  No node dirs
-        if (files == null || files.length < 1) {
+        if (files.size() < 1) {
             throw new IOException(
                     Strings.get("InstanceDirs.noNodes", parent));
         }
         // ERROR:  more than one node dir child
-        if (files.length > 1) {
+        if (files.size() > 1) {
             throw new IOException(
-                    Strings.get("InstanceDirs.tooManyNodes", parent, files.length));
+                    Strings.get("InstanceDirs.tooManyNodes", parent, files.size()));
         }
 
         // the usual case -- one node dir child
-        return files[0];
+        return files.get(0);
     }
 
-    private File getTheOneAndOnlyInstance(File nodeDir) throws IOException {
+    private Path getTheOneAndOnlyInstance(Path nodeDir) throws IOException {
         // look for subdirs in the parent dir -- there must be one and only one
 
-        File[] files = nodeDir.listFiles(new FileFilter() {
-
-            public boolean accept(File f) {
-                return f != null && f.isDirectory() && !"agent".equals(f.getName());
-            }
-        });
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(nodeDir)) {
+            files = stream.filter(f -> Files.isDirectory(f) && !"agent".equals(f.getFileName().toString()))
+                    .collect(Collectors.toList());
+        }
 
         // ERROR:  No instance dirs
-        if (files == null || files.length < 1) {
+        if (files.size() < 1) {
             throw new IOException(
                     Strings.get("InstanceDirs.noInstances", nodeDir));
         }
         // ERROR:  more than one instance dir
-        if (files.length > 1) {
+        if (files.size() > 1) {
             throw new IOException(
-                    Strings.get("InstanceDirs.tooManyInstances", files.length, nodeDir));
+                    Strings.get("InstanceDirs.tooManyInstances", files.size(), nodeDir));
         }
 
         // the usual case -- one instance dir
-        return files[0];
+        return files.get(0);
     }
 
     /**
@@ -227,15 +227,15 @@ public final class InstanceDirs {
         return dirs.getServerName();
     }
 
-    public final File getInstanceDir() {
+    public final Path getInstanceDir() {
         return dirs.getServerDir();
     }
 
-    public final File getNodeAgentDir() {
+    public final Path getNodeAgentDir() {
         return dirs.getServerParentDir();
     }
 
-    public final File getNodeAgentsDir() {
+    public final Path getNodeAgentsDir() {
         return dirs.getServerGrandParentDir();
     }
 
@@ -243,7 +243,7 @@ public final class InstanceDirs {
         return dirs;
     }
 
-    public final File getDasPropertiesFile() {
+    public final Path getDasPropertiesFile() {
         return dirs.getDasPropertiesFile();
     }
     ///////////////////////////////////////////////////////////////////////////

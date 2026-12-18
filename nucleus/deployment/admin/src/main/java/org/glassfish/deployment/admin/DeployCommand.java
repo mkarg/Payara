@@ -448,7 +448,7 @@ public class DeployCommand extends DeployCommandParameters implements AdminComma
             // clean up any left over repository files
             if (!keepreposdir) {
                 span.start(DeploymentTracing.AppStage.CLEANUP, "applications");
-                final File reposDir = new File(env.getApplicationRepositoryPath(), VersioningUtils.getRepositoryName(name));
+                final File reposDir = new File(env.getApplicationRepositoryPath().toFile(), VersioningUtils.getRepositoryName(name));
                 if (reposDir.exists()) {
                     for (int i = 0; i < domain.getApplications().getApplications().size(); i++) {
                         File existrepos = new File(new URI(domain.getApplications().getApplications().get(i).getLocation()));
@@ -724,8 +724,8 @@ public class DeployCommand extends DeployCommandParameters implements AdminComma
     private void moveAppFilesToPermanentLocation(
             final ExtendedDeploymentContext deploymentContext,
             final Logger logger) throws IOException {
-        final File finalUploadDir = deploymentContext.getAppInternalDir();
-        final File finalAltDDDir = deploymentContext.getAppAltDDDir();
+        final File finalUploadDir = deploymentContext.getAppInternalDir().toFile();
+        final File finalAltDDDir = deploymentContext.getAppAltDDDir().toFile();
 
         if (!finalUploadDir.mkdirs()) {
             logger.log(Level.FINE, " Attempting to create upload directory {0} was reported as failed; attempting to continue",
@@ -918,7 +918,7 @@ public class DeployCommand extends DeployCommandParameters implements AdminComma
                 }
                 outboundPayload.attachFile("application/octet-stream",
                         uriPair.getPart(), "files", props,
-                        new File(uriPair.getFull().getSchemeSpecificPart()));
+                        java.nio.file.Path.of(uriPair.getFull().getSchemeSpecificPart()));
             }
             if (retrieveArtifacts) {
                 File targetLocalFile = new File(targetLocalDir); // CAUTION: file instead of dir

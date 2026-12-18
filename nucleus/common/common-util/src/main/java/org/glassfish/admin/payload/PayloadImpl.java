@@ -47,9 +47,13 @@ import java.net.URI;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Properties;
 import org.glassfish.api.admin.Payload;
 
@@ -61,6 +65,14 @@ import org.glassfish.api.admin.Payload;
 public class PayloadImpl implements Payload {
     
     private static final String DATA_REQUESTIS_RECURSIVE = "data-request-is-recursive";
+
+    private static long getLastModified(final Path file) {
+        try {
+            return Files.getLastModifiedTime(file).toMillis();
+        } catch (IOException e) {
+            return 0;
+        }
+    }
 
     public abstract static class Outbound implements Payload.Outbound {
         
@@ -119,7 +131,7 @@ public class PayloadImpl implements Payload {
                 final String contentType,
                 final URI fileURI,
                 final String dataRequestName,
-                final File file) throws IOException {
+                final Path file) throws IOException {
             attachFile(contentType, fileURI, dataRequestName, null /* props */, file, false /* isRecursive */);
             dirty = true;
         }
@@ -129,7 +141,7 @@ public class PayloadImpl implements Payload {
                 final String contentType,
                 final URI fileURI,
                 final String dataRequestName,
-                final File file,
+                final Path file,
                 final boolean isRecursive) throws IOException {
             attachFile(contentType, fileURI, dataRequestName, null /* props */, file, isRecursive);
             dirty = true;
@@ -141,7 +153,7 @@ public class PayloadImpl implements Payload {
                 final URI fileURI,
                 final String dataRequestName,
                 final Properties props,
-                final File file) throws IOException {
+                final Path file) throws IOException {
             attachFile(contentType, fileURI, dataRequestName, props, file, false /* isRecursive */);
             dirty = true;
         }
@@ -152,7 +164,7 @@ public class PayloadImpl implements Payload {
                 final URI fileURI,
                 final String dataRequestName,
                 final Properties props,
-                final File file,
+                final Path file,
                 final boolean isRecursive) throws IOException {
             Properties enhancedProps = new Properties();
             if (props != null) {
@@ -161,10 +173,10 @@ public class PayloadImpl implements Payload {
             enhancedProps.setProperty(DATA_REQUEST_TYPE, "file-xfer");
             enhancedProps.setProperty(DATA_REQUEST_NAME, dataRequestName);
             enhancedProps.setProperty(DATA_REQUESTIS_RECURSIVE, Boolean.toString(isRecursive));
-            enhancedProps.setProperty(LAST_MODIFIED, Long.toString(file.lastModified())
+            enhancedProps.setProperty(LAST_MODIFIED, Long.toString(getLastModified(file))
                     );
 
-            if (file.isDirectory() && isRecursive) {
+            if (Files.isDirectory(file) && isRecursive) {
                 String relativeURIPath = fileURI.getRawPath();
                 if (relativeURIPath.endsWith("/")) {
                     relativeURIPath = relativeURIPath.substring(0, relativeURIPath.length() - 1);
@@ -172,7 +184,7 @@ public class PayloadImpl implements Payload {
                 relativeURIPath = relativeURIPath.substring(0, relativeURIPath.lastIndexOf('/') + 1);
 
                 attachFilesRecursively(
-                        file.getParentFile().toURI(),
+                        file.getParent().toUri(),
                         URI.create(relativeURIPath),
                         fileURI,
                         dataRequestName,
@@ -183,7 +195,7 @@ public class PayloadImpl implements Payload {
                         contentType,
                         fileURI.getRawPath(),
                         enhancedProps,
-                        (file.isDirectory()) ? null : file));
+                        (Files.isDirectory(file)) ? null : file));
             }
             dirty = true;
         }
@@ -194,7 +206,7 @@ public class PayloadImpl implements Payload {
                 final URI fileURI, 
                 final String dataRequestName, 
                 final Properties props, 
-                final File file,
+                final Path file,
                 final boolean isRecursive) throws IOException {
             final Properties enhancedProps = new Properties();
             if (props != null) {
@@ -203,13 +215,13 @@ public class PayloadImpl implements Payload {
             enhancedProps.setProperty(DATA_REQUEST_TYPE, "file-replace");
             enhancedProps.setProperty(DATA_REQUEST_NAME, dataRequestName);
             enhancedProps.setProperty(DATA_REQUESTIS_RECURSIVE, Boolean.toString(isRecursive));
-	    enhancedProps.setProperty(LAST_MODIFIED, Long.toString(file.lastModified()));
+	    enhancedProps.setProperty(LAST_MODIFIED, Long.toString(getLastModified(file)));
 
             /*
              * Add a dummy part for the replacement of the directory - if
              * the part refers to a directory.
              */
-            if (file.isDirectory()) {
+            if (Files.isDirectory(file)) {
                 parts.add(Part.newInstance(APPLICATION_OCTETSTREAM, /* not much effect */
                         fileURI.getRawPath(),
                         enhancedProps,
@@ -221,7 +233,7 @@ public class PayloadImpl implements Payload {
                 if (isRecursive) {
                     enhancedProps.setProperty(DATA_REQUEST_TYPE, "file-xfer");
                     attachContainedFilesRecursively(
-                            file.toURI(),
+                            file.toUri(),
                             fileURI,
                             enhancedProps,
                             file);
@@ -244,30 +256,34 @@ public class PayloadImpl implements Payload {
                 final URI actualBaseDirAbsURI,
                 final URI targetBaseDirRelURI,
                 final Properties enhancedProps,
-                final File dirFile) throws FileNotFoundException, IOException {
+                final Path dirFile) throws FileNotFoundException, IOException {
 
-            for (File f : dirFile.listFiles()) {
-                if (f.isDirectory()) {
-                    enhancedProps.setProperty(LAST_MODIFIED, Long.toString(f.lastModified()));
+            List<Path> children;
+            try (Stream<Path> stream = Files.list(dirFile)) {
+                children = stream.collect(Collectors.toList());
+            }
+            for (Path f : children) {
+                if (Files.isDirectory(f)) {
+                    enhancedProps.setProperty(LAST_MODIFIED, Long.toString(getLastModified(f)));
                     attachFilesRecursively(
                             actualBaseDirAbsURI,
                             targetBaseDirRelURI,
-                            targetBaseDirRelURI.resolve(actualBaseDirAbsURI.relativize(f.toURI())),
+                            targetBaseDirRelURI.resolve(actualBaseDirAbsURI.relativize(f.toUri())),
                             "",
                             enhancedProps,
                             f);
                 } else {
-                    String contentType = URLConnection.guessContentTypeFromName(f.getName());
+                    String contentType = URLConnection.guessContentTypeFromName(f.getFileName().toString());
                     if (contentType == null) {
-                        try (InputStream is = new BufferedInputStream(Files.newInputStream(f.toPath()))) {
+                        try (InputStream is = new BufferedInputStream(Files.newInputStream(f))) {
                             contentType = URLConnection.guessContentTypeFromStream(is);
                             if (contentType == null) {
                                 contentType = APPLICATION_OCTETSTREAM;
                             }
                         }
                     }
-                    enhancedProps.setProperty(LAST_MODIFIED, Long.toString(f.lastModified()));
-                    final URI fileURI = targetBaseDirRelURI.resolve(actualBaseDirAbsURI.relativize(f.toURI()));
+                    enhancedProps.setProperty(LAST_MODIFIED, Long.toString(getLastModified(f)));
+                    final URI fileURI = targetBaseDirRelURI.resolve(actualBaseDirAbsURI.relativize(f.toUri()));
                     parts.add(Part.newInstance(
                             contentType,
                             fileURI.getRawPath(),
@@ -283,7 +299,7 @@ public class PayloadImpl implements Payload {
                 final URI dirFileURI,
                 final String dataRequestName,
                 final Properties enhancedProps,
-                final File dirFile) throws FileNotFoundException, IOException {
+                final Path dirFile) throws FileNotFoundException, IOException {
             final String dirFileURIPath = dirFileURI.getRawPath();
             parts.add(Part.newInstance(APPLICATION_OCTETSTREAM, /* for the directory itself */
                 dirFileURIPath + (dirFileURIPath.endsWith("/") ? "" : "/"),
@@ -484,7 +500,7 @@ public class PayloadImpl implements Payload {
         private final String contentType;
         private final Properties props;
         private final boolean isRecursive;
-        private File extractedFile;
+        private Path extractedFile;
 
         /**
          * Creates a new Part implementation.
@@ -530,22 +546,22 @@ public class PayloadImpl implements Payload {
          * implementation. Information about extraction can be used for it.
          */
         @Override
-        public void setExtracted(File extractedFile) {
-            if (extractedFile != null && extractedFile.exists() && extractedFile.isFile()) {
+        public void setExtracted(Path extractedFile) {
+            if (extractedFile != null && Files.exists(extractedFile) && Files.isRegularFile(extractedFile)) {
                 this.extractedFile = extractedFile;
             }
         }
 
         @Override
-        public File getExtracted() {
+        public Path getExtracted() {
             return this.extractedFile;
         }
         
         protected InputStream getExtractedInputStream() {
-            File file = getExtracted();
+            Path file = getExtracted();
             if (file != null) {
                 try {
-                    return Files.newInputStream(file.toPath());
+                    return Files.newInputStream(file);
                 } catch (IOException ex) {
                     return null;
                 }
@@ -598,7 +614,7 @@ public class PayloadImpl implements Payload {
                 final String contentType,
                 final String name,
                 final Properties props,
-                final File file) throws FileNotFoundException {
+                final Path file) throws FileNotFoundException {
             return new Filed(contentType, name, props, file);
         }
 
@@ -699,12 +715,12 @@ public class PayloadImpl implements Payload {
          * preserving the external behavior of the stream.
          */
         static class Filed extends PayloadImpl.Part {
-            private final File file;
+            private final Path file;
 
             Filed(final String contentType,
                     final String name,
                     final Properties props,
-                    final File file) throws FileNotFoundException {
+                    final Path file) throws FileNotFoundException {
                 super(contentType, name, props);
                 this.file = file;
                 validateFile(file);
@@ -716,7 +732,7 @@ public class PayloadImpl implements Payload {
                     return (file != null
                             ? new SelfClosingInputStream(
                                 new BufferedInputStream(
-                                    Files.newInputStream(file.toPath())))
+                                    Files.newInputStream(file)))
                             : dummyStream());
                 } catch (IOException ex) {
                     /*
@@ -728,13 +744,13 @@ public class PayloadImpl implements Payload {
                 }
             }
 
-            private void validateFile(final File f) throws FileNotFoundException {
-                if ( f != null && ! f.canRead()) {
+            private void validateFile(final Path f) throws FileNotFoundException {
+                if ( f != null && ! Files.isReadable(f)) {
                     /*
                      * Throw an exception so, for example, an asadmin user will
                      * become aware of the problem.
                      */
-                    throw new FileNotFoundException(f.getAbsolutePath());
+                    throw new FileNotFoundException(f.toAbsolutePath().toString());
                 }
             }
 

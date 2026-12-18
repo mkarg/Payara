@@ -42,6 +42,8 @@
 package com.sun.enterprise.admin.launcher;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import com.sun.enterprise.universal.glassfish.GFLauncherUtils;
 import com.sun.enterprise.universal.io.SmartFile;
@@ -71,7 +73,7 @@ public class GFLauncherInfo {
         if (file == null){
             prebootCommandsFile = null;
         } else {
-            prebootCommandsFile = new File(file);
+            prebootCommandsFile = Path.of(file);
         }
     }
     
@@ -79,10 +81,6 @@ public class GFLauncherInfo {
      * Sets the file containing commands to be run postboot.
      * @param file 
      */
-    public void setpostbootCommandsFile(File file){
-        postbootCommandsFile = file;
-    }
-    
     /**
      * Sets the file containing commands to be run postboot.
      * @param file 
@@ -91,7 +89,7 @@ public class GFLauncherInfo {
         if (file == null){
             postbootCommandsFile = null;
         } else {
-            postbootCommandsFile = new File(file);
+            postbootCommandsFile = Path.of(file);
         }
     }
 
@@ -111,7 +109,7 @@ public class GFLauncherInfo {
      * @param domainParentName The parent directory of the domain
      */
     public void setDomainParentDir(String domainParentName) {
-        this.domainParentDir = new File(domainParentName);
+        this.domainParentDir = Path.of(domainParentName);
     }
 
     /**
@@ -147,7 +145,7 @@ public class GFLauncherInfo {
      */
     public void setWarmup(boolean b) { warmup = b; }
 
-    public void setDomainRootDir(File f) {
+    public void setDomainRootDir(Path f) {
         domainRootDir = f;
     }
 
@@ -155,7 +153,7 @@ public class GFLauncherInfo {
         instanceName = name;
     }
 
-    public void setInstanceRootDir(File f) {
+    public void setInstanceRootDir(Path f) {
         instanceRootDir = f;
     }
 
@@ -214,7 +212,7 @@ public class GFLauncherInfo {
     /**
      * @return The file that contains the commands to be run preboot
      */
-    public File getPrebootCommandsFile(){
+    public Path getPrebootCommandsFile(){
         return prebootCommandsFile;
     }
     
@@ -222,15 +220,15 @@ public class GFLauncherInfo {
      * Returns the file that contains the commands to be executed postboot
      * @return 
      */
-    public File getPostbootCommandsFile(){
+    public Path getPostbootCommandsFile(){
         return postbootCommandsFile;
     }
     
-    public File getConfigFile() {
+    public Path getConfigFile() {
         return configFile;
     }
 
-    public File getDomainRootDir() {
+    public Path getDomainRootDir() {
         return domainRootDir;
     }
 
@@ -245,15 +243,15 @@ public class GFLauncherInfo {
         return type;
     }
 
-    public File getConfigDir() {
+    public Path getConfigDir() {
         return SmartFile.sanitize(configDir);
     }
 
-    void setConfigDir(File f) {
+    void setConfigDir(Path f) {
         configDir = SmartFile.sanitize(f);
     }
     
-    public File getInstanceRootDir() throws GFLauncherException {
+    public Path getInstanceRootDir() throws GFLauncherException {
         if (!valid) {
             throw new GFLauncherException("internalError", "Call to getInstanceRootDir() on an invalid GFLauncherInfo object.");
         }
@@ -268,7 +266,7 @@ public class GFLauncherInfo {
         }
     }
 
-    File getDomainParentDir() {
+    Path getDomainParentDir() {
         return domainParentDir;
     }
 
@@ -318,17 +316,17 @@ public class GFLauncherInfo {
         map.put("-type", type.toString());
         
         if(isDomain()) {
-            map.put("-domaindir", SmartFile.sanitize(domainRootDir.getPath()));
+            map.put("-domaindir", SmartFile.sanitize(domainRootDir.toString()));
             map.put("-domainname", domainName);
         }
         else if(isInstance()) {
-            map.put("-instancedir", SmartFile.sanitize(instanceRootDir.getPath()));
+            map.put("-instancedir", SmartFile.sanitize(instanceRootDir.toString()));
         }
         if (prebootCommandsFile != null){
-            map.put("-prebootcommandfile", SmartFile.sanitize(prebootCommandsFile.getPath()));
+            map.put("-prebootcommandfile", SmartFile.sanitize(prebootCommandsFile.toString()));
         }
         if (postbootCommandsFile != null){
-            map.put("-postbootcommandfile", SmartFile.sanitize(postbootCommandsFile.getPath()));
+            map.put("-postbootcommandfile", SmartFile.sanitize(postbootCommandsFile.toString()));
         }
         map.put("-watchdog", Boolean.toString(watchdog));
         map.put("-verbose", Boolean.toString(verbose));
@@ -381,18 +379,18 @@ public class GFLauncherInfo {
      * not dependent on an installation.  Normally we figure out installDir from
      * wher we are running from. 
      */
-    void setInstallDir(File f) {
+    void setInstallDir(Path f) {
         installDir = f;
     }
 
-    File getInstallDir() {
+    Path getInstallDir() {
         return installDir;
     }
             
     private void setupFromArgs() {
         argsMap = ArgumentManager.argsToMap(argsRaw);
 
-        File f = null;
+        Path f = null;
         String s = null;
         ThreeStateBoolean tsb = null;
 
@@ -479,7 +477,7 @@ public class GFLauncherInfo {
             throw new GFLauncherException("noConfigDir", configDir);
         }
 
-        configFile = new File(configDir, CONFIG_FILENAME);
+        configFile = configDir.resolve(CONFIG_FILENAME);
 
         if (!GFLauncherUtils.safeExists(configFile)) {
             throw new GFLauncherException("noConfigFile", configFile);
@@ -503,14 +501,14 @@ public class GFLauncherInfo {
     private void setupDomainDirs() throws GFLauncherException {
         // if they set domainrootdir -- it takes precedence
         if (domainRootDir != null) {
-            domainParentDir = domainRootDir.getParentFile();
-            domainName = domainRootDir.getName();
+            domainParentDir = domainRootDir.getParent();
+            domainName = domainRootDir.getFileName().toString();
             return;
         }
 
         // if they set domainParentDir -- use it.  o/w use the default dir
         if (domainParentDir == null) {
-            domainParentDir = new File(installDir, DEFAULT_DOMAIN_PARENT_DIR);
+            domainParentDir = installDir.resolve(DEFAULT_DOMAIN_PARENT_DIR);
         }
 
         // if they specified domain name -- use it.  o/w use the one and only dir
@@ -520,13 +518,13 @@ public class GFLauncherInfo {
             domainName = getTheOneAndOnlyDomain();
         }
 
-        domainRootDir = new File(domainParentDir, domainName);
+        domainRootDir = domainParentDir.resolve(domainName);
 
         if (!GFLauncherUtils.safeIsDirectory(domainRootDir)) {
             throw new GFLauncherException("noDomainRootDir", domainRootDir);
         }
 
-        configDir = new File(domainRootDir, CONFIG_DIR);
+        configDir = domainRootDir.resolve(CONFIG_DIR);
     }
     private void setupInstanceDirs() throws GFLauncherException {
         if (instanceRootDir == null) {
@@ -535,29 +533,29 @@ public class GFLauncherInfo {
         if (instanceName == null) {
             throw new GFLauncherException("Missing instanceName");
         }
-        configDir = new File(instanceRootDir, CONFIG_DIR);
+        configDir = instanceRootDir.resolve(CONFIG_DIR);
     }
 
     private String getTheOneAndOnlyDomain() throws GFLauncherException {
         // look for subdirs in the parent dir -- there must be one and only one
 
-        File[] files = domainParentDir.listFiles(new FileFilter() {
-
-            @Override
-            public boolean accept(File f) {
-                return GFLauncherUtils.safeIsDirectory(f);
-            }
-        });
-
-        if (files == null || files.length == 0) {
+        List<String> names = new ArrayList<String>();
+        try (java.util.stream.Stream<Path> stream = Files.list(domainParentDir)) {
+            stream.filter(Files::isDirectory).map(f -> f.getFileName().toString()).forEach(names::add);
+        }
+        catch (java.io.IOException e) {
             throw new GFLauncherException("noDomainDirs", domainParentDir);
         }
 
-        if (files.length > 1) {
+        if (names.isEmpty()) {
+            throw new GFLauncherException("noDomainDirs", domainParentDir);
+        }
+
+        if (names.size() > 1) {
             throw new GFLauncherException("tooManyDomainDirs", domainParentDir);
         }
 
-        return files[0].getName();
+        return names.get(0);
     }
 
     private ThreeStateBoolean getBoolean(String key) {
@@ -570,13 +568,13 @@ public class GFLauncherInfo {
             return new ThreeStateBoolean(null);
     }
 
-    private File getFile(String key) {
+    private Path getFile(String key) {
         String s = getString(key);
 
         if (s == null)
             return null;
         else
-            return new File(s);
+            return Path.of(s);
     }
 
     private String getString(String key) {
@@ -606,12 +604,12 @@ public class GFLauncherInfo {
     private boolean watchdog = false;
     private boolean debug = false;
     private boolean warmup = false;
-    File installDir;
-    private File domainParentDir;
-    private File domainRootDir;
-    private File instanceRootDir;
-    private File configDir;
-    private File configFile; // domain.xml
+    Path installDir;
+    private Path domainParentDir;
+    private Path domainRootDir;
+    private Path instanceRootDir;
+    private Path configDir;
+    private Path configFile; // domain.xml
     private String domainName;
     private String instanceName;
     private boolean dropInterruptedCommands = false;
@@ -620,8 +618,8 @@ public class GFLauncherInfo {
     private ArrayList<String> argsRaw = new ArrayList<String>();
     private List<HostAndPort> adminAddresses;
     private RespawnInfo respawnInfo;
-    private File postbootCommandsFile;
-    private File prebootCommandsFile;
+    private Path postbootCommandsFile;
+    private Path prebootCommandsFile;
     // BUG TODO get the def. domains dir from asenv 3/14/2008
     private static final String DEFAULT_DOMAIN_PARENT_DIR = "domains";
     private static final String CONFIG_DIR = "config";

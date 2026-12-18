@@ -374,7 +374,7 @@ public class GCPSecretsConfigSource extends ConfiguredExtensionConfigSource<GCPS
     private File getTokenFile() {
         final String fileName = configuration.getTokenFilePath();
         if (fileName != null) {
-            return env.getConfigDirPath().toPath().resolve(configuration.getTokenFilePath()).toFile();
+            return env.getConfigDirPath().resolve(configuration.getTokenFilePath()).toFile();
         }
         return null;
     }

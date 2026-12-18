@@ -45,15 +45,14 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.net.URI;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -129,9 +128,9 @@ public class PayloadFilesManagerTest {
     public void testBraces() throws Exception {
         ////System.out.println("testBraces");
 
-        final File tmpDir = File.createTempFile("gfpayl{braces}", "tmp");
-        tmpDir.delete();
-        tmpDir.mkdir();
+        final Path tmpDir = Files.createTempFile("gfpayl{braces}", "tmp");
+        Files.delete(tmpDir);
+        Files.createDirectory(tmpDir);
 
         try {
             final PayloadFilesManager instance = new PayloadFilesManager.Perm(tmpDir,
@@ -160,17 +159,17 @@ public class PayloadFilesManagerTest {
 
             @Override
             protected void checkResults(Inbound ib, PayloadFilesManager instance) throws Exception {
-                List<File> files = instance.processParts(ib);
-                File parent = null;
+                List<Path> files = instance.processParts(ib);
+                Path parent = null;
                 boolean success = true;
                 // Make sure all files have the same parent - since in this test
                 // they all came from the same path originally.
-                for (File f : files) {
+                for (Path f : files) {
                     ////System.out.println("  " + f.toURI().toASCIIString());
                     if (parent == null) {
-                        parent = f.getParentFile();
+                        parent = f.getParent();
                     } else {
-                        success &= (parent.equals(f.getParentFile()));
+                        success &= (parent.equals(f.getParent()));
                     }
                 }
                 assertTrue("Failed because the temp files should have had the same parent", success);
@@ -192,15 +191,15 @@ public class PayloadFilesManagerTest {
 
             @Override
             protected void checkResults(Inbound ib, PayloadFilesManager instance) throws Exception {
-                List<File> files = instance.processParts(ib);
+                List<Path> files = instance.processParts(ib);
                 boolean success = true;
                 String fileName = null;
-                List<File> parents = new ArrayList<File>();
-                for (File f : files) {
+                List<Path> parents = new ArrayList<Path>();
+                for (Path f : files) {
                     if (fileName == null) {
-                        fileName= f.getName();
+                        fileName= f.getFileName().toString();
                     } else {
-                        success &= (f.getName().equals(fileName)) && ( ! parents.contains(f.getParentFile()));
+                        success &= (f.getFileName().toString().equals(fileName)) && ( ! parents.contains(f.getParent()));
                     }
                     ////System.out.println("  " + f.toURI().toASCIIString());
                 }
@@ -216,7 +215,7 @@ public class PayloadFilesManagerTest {
 
         new CommonTempTest() {
             private static final String originalPath = "/here/x.txt";
-            private final File originalFile = new File(originalPath);
+            private final Path originalFile = Path.of(originalPath);
 
             @Override
             protected void addParts(Outbound ob, PayloadFilesManager instance) throws Exception {
@@ -226,10 +225,10 @@ public class PayloadFilesManagerTest {
 
             @Override
             protected void checkResults(Inbound ib, PayloadFilesManager instance) throws Exception {
-                List<File> files = instance.processParts(ib);
+                List<Path> files = instance.processParts(ib);
                 ////System.out.println("  Original: " + originalFile.toURI().toASCIIString());
 
-                for (File f : files) {
+                for (Path f : files) {
                     ////System.out.println("  Temp file: " + f.toURI().toASCIIString());
                     if (f.equals(originalFile)) {
                         fail("Temp file was created at original top-level path; should have been in a temp dir");
@@ -252,11 +251,11 @@ public class PayloadFilesManagerTest {
 
             @Override
             protected void checkResults(Inbound ib, PayloadFilesManager instance) throws Exception {
-                List<File> files = instance.processParts(ib);
+                List<Path> files = instance.processParts(ib);
                 boolean success = true;
-                for (File f : files) {
-                    if (f.getName().equals("flat.txt")) {
-                        success &= (f.getParentFile().equals(instance.getTargetDir()));
+                for (Path f : files) {
+                    if (f.getFileName().toString().equals("flat.txt")) {
+                        success &= (f.getParent().equals(instance.getTargetDir()));
                     }
                     ////System.out.println("  " + f.toURI().toASCIIString());
                 }
@@ -286,15 +285,15 @@ public class PayloadFilesManagerTest {
         final String FILE_B_PREFIX = "x/y/z";
         final String FILE_B_NAME = "fileB.txt";
 
-        final Set<File> desiredResults = new HashSet<File>();
+        final Set<Path> desiredResults = new HashSet<Path>();
 
         /*
          * Create a directory into which we'll transfer some small files.
          */
-        final File origDir = File.createTempFile("pfm", "");
-        origDir.delete();
+        final Path origDir = Files.createTempFile("pfm", "");
+        Files.delete(origDir);
 
-        File targetDir = null;
+        Path targetDir = null;
 
         try {
             /*
@@ -302,25 +301,25 @@ public class PayloadFilesManagerTest {
              * deliver the files.
              */
 
-            targetDir = File.createTempFile("tgt", "");
-            targetDir.delete();
-            targetDir.mkdir();
+            targetDir = Files.createTempFile("tgt", "");
+            Files.delete(targetDir);
+            Files.createDirectory(targetDir);
 
-            origDir.mkdir();
+            Files.createDirectory(origDir);
 
-            final File fileA = new File(origDir, FILE_A_NAME);
+            final Path fileA = origDir.resolve(FILE_A_NAME);
             writeFile(fileA, "This is File A", "and another line");
-            desiredResults.add(new File(targetDir.toURI().resolve(FILE_A_PREFIX + FILE_A_NAME)));
+            desiredResults.add(Paths.get(targetDir.toUri().resolve(FILE_A_PREFIX + FILE_A_NAME)));
 
-            final File fileB = new File(origDir, FILE_B_NAME);
-            desiredResults.add(new File(targetDir.toURI().resolve(FILE_B_PREFIX + FILE_B_NAME)));
+            final Path fileB = origDir.resolve(FILE_B_NAME);
+            desiredResults.add(Paths.get(targetDir.toUri().resolve(FILE_B_PREFIX + FILE_B_NAME)));
             writeFile(fileB, "Here is File B", "which has an", "additional line");
         
 
             new CommonPermTest() {
 
                 @Override
-                protected CommonPermTest init(File targetDir) {
+                protected CommonPermTest init(Path targetDir) {
                     super.init(targetDir);
 
                     return this;
@@ -330,12 +329,12 @@ public class PayloadFilesManagerTest {
                 protected void addParts(Outbound ob, PayloadFilesManager instance) throws Exception {
                     ob.attachFile(
                             "application/octet-stream",
-                            URI.create(FILE_A_PREFIX + fileA.getName()),
+                            URI.create(FILE_A_PREFIX + fileA.getFileName().toString()),
                             "test-xfer",
                             fileA);
                     ob.attachFile(
                             "text/plain",
-                            URI.create(FILE_B_PREFIX + fileB.getName()),
+                            URI.create(FILE_B_PREFIX + fileB.getFileName().toString()),
                             "test-xfer",
                             fileB);
                 }
@@ -347,9 +346,9 @@ public class PayloadFilesManagerTest {
                      */
                     instance.processParts(ib);
 
-                    final Set<File> missing = new HashSet<File>();
-                    for (File f : desiredResults) {
-                        if ( ! f.exists()) {
+                    final Set<Path> missing = new HashSet<Path>();
+                    for (Path f : desiredResults) {
+                        if ( ! Files.exists(f)) {
                             missing.add(f);
                         }
                     }
@@ -359,8 +358,12 @@ public class PayloadFilesManagerTest {
 
                 @Override
                 protected void cleanup() {
-                    for (File f : desiredResults) {
-                        f.delete();
+                    for (Path f : desiredResults) {
+                        try {
+                            Files.delete(f);
+                        } catch (IOException e) {
+                            // ignore
+                        }
                     }
                     PayloadFilesManagerTest.cleanup(origDir);
                 }
@@ -368,7 +371,7 @@ public class PayloadFilesManagerTest {
             }.init(targetDir).run("simplePermanentTransferTest");
         } finally {
             if (targetDir != null) {
-                FileUtils.whack(targetDir);
+                FileUtils.whack(targetDir.toFile());
             }
         }
     }
@@ -382,16 +385,16 @@ public class PayloadFilesManagerTest {
         final String FILE_C_PREFIX = FILE_B_PREFIX;
         final String FILE_C_NAME = "fileC.txt";
 
-        final Set<File> desiredPresent = new HashSet<File>();
-        final Set<File> desiredAbsent = new HashSet<File>();
+        final Set<Path> desiredPresent = new HashSet<Path>();
+        final Set<Path> desiredAbsent = new HashSet<Path>();
 
         /*
          * Create a directory into which we'll transfer some small files.
          */
-        final File origDir = File.createTempFile("pfm", "");
-        origDir.delete();
+        final Path origDir = Files.createTempFile("pfm", "");
+        Files.delete(origDir);
 
-        File targetDir = null;
+        Path targetDir = null;
 
         try {
             /*
@@ -399,34 +402,34 @@ public class PayloadFilesManagerTest {
              * deliver the files.
              */
 
-            targetDir = File.createTempFile("tgt", "");
-            targetDir.delete();
-            targetDir.mkdir();
+            targetDir = Files.createTempFile("tgt", "");
+            Files.delete(targetDir);
+            Files.createDirectory(targetDir);
 
-            origDir.mkdir();
+            Files.createDirectory(origDir);
 
-            final File fileA = new File(origDir, FILE_A_NAME);
+            final Path fileA = origDir.resolve(FILE_A_NAME);
             writeFile(fileA, "This is File A", "and another line");
-            desiredPresent.add(new File(targetDir.toURI().resolve(FILE_A_PREFIX + FILE_A_NAME)));
+            desiredPresent.add(Paths.get(targetDir.toUri().resolve(FILE_A_PREFIX + FILE_A_NAME)));
 
             /*
              * In this test result, we want file B to be absent after we transfer
              * it (with files A and C) and then use a second PayloadFilesManager
              * to request B's removal.
              */
-            final File fileB = new File(origDir, FILE_B_NAME);
-            desiredAbsent.add(new File(targetDir.toURI().resolve(FILE_B_PREFIX + FILE_B_NAME)));
+            final Path fileB = origDir.resolve(FILE_B_NAME);
+            desiredAbsent.add(Paths.get(targetDir.toUri().resolve(FILE_B_PREFIX + FILE_B_NAME)));
             writeFile(fileB, "Here is File B", "which has an", "additional line");
 
-            final File fileC = new File(origDir, FILE_C_NAME);
-            desiredPresent.add(new File(targetDir.toURI().resolve(FILE_C_PREFIX + FILE_C_NAME)));
+            final Path fileC = origDir.resolve(FILE_C_NAME);
+            desiredPresent.add(Paths.get(targetDir.toUri().resolve(FILE_C_PREFIX + FILE_C_NAME)));
             writeFile(fileC, "Here is File C", "which has an", "additional line", "even beyond what fileB has");
 
 
             new CommonPermTest() {
 
                 @Override
-                protected CommonPermTest init(File targetDir) {
+                protected CommonPermTest init(Path targetDir) {
                     super.init(targetDir);
 
                     return this;
@@ -436,17 +439,17 @@ public class PayloadFilesManagerTest {
                 protected void addParts(Outbound ob, PayloadFilesManager instance) throws Exception {
                     ob.attachFile(
                             "application/octet-stream",
-                            URI.create(FILE_A_PREFIX + fileA.getName()),
+                            URI.create(FILE_A_PREFIX + fileA.getFileName().toString()),
                             "test-xfer",
                             fileA);
                     ob.attachFile(
                             "text/plain",
-                            URI.create(FILE_B_PREFIX + fileB.getName()),
+                            URI.create(FILE_B_PREFIX + fileB.getFileName().toString()),
                             "test-xfer",
                             fileB);
                     ob.attachFile(
                             "text/plain",
-                            URI.create(FILE_C_PREFIX + fileC.getName()),
+                            URI.create(FILE_C_PREFIX + fileC.getFileName().toString()),
                             "test-xfer",
                             fileC);
                 }
@@ -482,17 +485,17 @@ public class PayloadFilesManagerTest {
 
                     remover.processParts(removerIB);
 
-                    final Set<File> missing = new HashSet<File>();
-                    for (File f : desiredPresent) {
-                        if ( ! f.exists()) {
+                    final Set<Path> missing = new HashSet<Path>();
+                    for (Path f : desiredPresent) {
+                        if ( ! Files.exists(f)) {
                             missing.add(f);
                         }
                     }
                     assertEquals("Unexpected missing files after extraction", Collections.EMPTY_SET, missing);
 
-                    final Set<File> unexpectedlyPresent = new HashSet<File>();
-                    for (File f : desiredAbsent) {
-                        if (f.exists()) {
+                    final Set<Path> unexpectedlyPresent = new HashSet<Path>();
+                    for (Path f : desiredAbsent) {
+                        if (Files.exists(f)) {
                             unexpectedlyPresent.add(f);
                         }
                     }
@@ -502,8 +505,12 @@ public class PayloadFilesManagerTest {
 
                 @Override
                 protected void cleanup() {
-                    for (File f : desiredPresent) {
-                        f.delete();
+                    for (Path f : desiredPresent) {
+                        try {
+                            Files.delete(f);
+                        } catch (IOException e) {
+                            // ignore
+                        }
                     }
                     PayloadFilesManagerTest.cleanup(origDir);
                 }
@@ -511,7 +518,7 @@ public class PayloadFilesManagerTest {
             }.init(targetDir).run("simplePermanentTransferAndRemovalTest");
         } finally {
             if (targetDir != null) {
-                FileUtils.whack(targetDir);
+                FileUtils.whack(targetDir.toFile());
             }
         }
     }
@@ -524,22 +531,22 @@ public class PayloadFilesManagerTest {
         final String FILE_A_PREFIX = DIR;
         final String FILE_A_NAME = "fileA.txt";
 
-        final Set<File> desiredAbsent = new HashSet<File>();
+        final Set<Path> desiredAbsent = new HashSet<Path>();
         /*
          * Create a directory into which we'll copy some small files.
          */
-        final File origDir = File.createTempFile("pfm", "");
-        origDir.delete();
-        origDir.mkdir();
+        final Path origDir = Files.createTempFile("pfm", "");
+        Files.delete(origDir);
+        Files.createDirectory(origDir);
 
-        final File dir = new File(origDir, DIR);
-        dir.mkdir();
+        final Path dir = origDir.resolve(DIR);
+        Files.createDirectory(dir);
         
-        final File fileA = new File(dir, FILE_A_NAME);
+        final Path fileA = dir.resolve(FILE_A_NAME);
 
         writeFile(fileA, "This is FileA", "with two lines of content");
 
-        File targetDir = null;
+        Path targetDir = null;
 
         try {
             /*
@@ -547,16 +554,16 @@ public class PayloadFilesManagerTest {
              * deliver the files.
              */
 
-            targetDir = File.createTempFile("tgt", "");
-            targetDir.delete();
-            targetDir.mkdir();
+            targetDir = Files.createTempFile("tgt", "");
+            Files.delete(targetDir);
+            Files.createDirectory(targetDir);
 
-            desiredAbsent.add(new File(targetDir.toURI().resolve(FILE_A_PREFIX + FILE_A_NAME)));
+            desiredAbsent.add(Paths.get(targetDir.toUri().resolve(FILE_A_PREFIX + FILE_A_NAME)));
 
             new CommonPermTest() {
 
                 @Override
-                protected CommonPermTest init(File targetDir) {
+                protected CommonPermTest init(Path targetDir) {
                     super.init(targetDir);
 
                     return this;
@@ -613,9 +620,9 @@ public class PayloadFilesManagerTest {
 
 //                    listDir("After deletion" , myTargetDir);
 
-                    final Set<File> unexpectedlyPresent = new HashSet<File>();
-                    for (File f : desiredAbsent) {
-                        if (f.exists()) {
+                    final Set<Path> unexpectedlyPresent = new HashSet<Path>();
+                    for (Path f : desiredAbsent) {
+                        if (Files.exists(f)) {
                             unexpectedlyPresent.add(f);
                         }
                     }
@@ -625,9 +632,13 @@ public class PayloadFilesManagerTest {
 
                 @Override
                 protected void cleanup() {
-                    for (File f : desiredAbsent) {
-                        if (f.exists()) {
-                            f.delete();
+                    for (Path f : desiredAbsent) {
+                        if (Files.exists(f)) {
+                            try {
+                                Files.delete(f);
+                            } catch (IOException e) {
+                                // ignore
+                            }
                         }
                     }
                     PayloadFilesManagerTest.cleanup(origDir);
@@ -636,7 +647,7 @@ public class PayloadFilesManagerTest {
             }.init(targetDir).run("simplePermanentDirWithNoSlashRemovalTest");
         } finally {
             if (targetDir != null) {
-                FileUtils.whack(targetDir);
+                FileUtils.whack(targetDir.toFile());
             }
         }
     }
@@ -656,37 +667,37 @@ public class PayloadFilesManagerTest {
         final String FILE_B_PREFIX = DIR;
         final String FILE_B_NAME = "fileB.txt";
 
-        final Set<File> desiredAbsent = new HashSet<File>();
-        final Set<File> desiredPresent = new HashSet<File>();
+        final Set<Path> desiredAbsent = new HashSet<Path>();
+        final Set<Path> desiredPresent = new HashSet<Path>();
 
-        final File targetDir = File.createTempFile("tgt", "");
-        targetDir.delete();
-        targetDir.mkdir();
+        final Path targetDir = Files.createTempFile("tgt", "");
+        Files.delete(targetDir);
+        Files.createDirectory(targetDir);
 
-        final File dir = new File(targetDir, DIR);
-        dir.mkdir();
+        final Path dir = targetDir.resolve(DIR);
+        Files.createDirectory(dir);
 
-        final File fileA = new File(dir, FILE_A_NAME);
+        final Path fileA = dir.resolve(FILE_A_NAME);
         writeFile(fileA, "This is FileA", "with two lines of content");
 
-        final File origDir = File.createTempFile("pfm", "");
-        origDir.delete();
-        origDir.mkdir();
+        final Path origDir = Files.createTempFile("pfm", "");
+        Files.delete(origDir);
+        Files.createDirectory(origDir);
 
-        final File origSubDir = new File(origDir, DIR);
-        origSubDir.mkdirs();
-        final File fileB = new File(origSubDir, FILE_B_NAME);
+        final Path origSubDir = origDir.resolve(DIR);
+        Files.createDirectories(origSubDir);
+        final Path fileB = origSubDir.resolve(FILE_B_NAME);
         writeFile(fileB, "This is FileB", "with yet another", "line of content");
 
 
         try {
-            desiredPresent.add(new File(targetDir.toURI().resolve(FILE_B_PREFIX + FILE_B_NAME)));
-            desiredAbsent.add(new File(targetDir.toURI().resolve(FILE_A_PREFIX + FILE_A_NAME)));
+            desiredPresent.add(Paths.get(targetDir.toUri().resolve(FILE_B_PREFIX + FILE_B_NAME)));
+            desiredAbsent.add(Paths.get(targetDir.toUri().resolve(FILE_A_PREFIX + FILE_A_NAME)));
 
             new CommonPermTest() {
 
                 @Override
-                protected CommonPermTest init(File targetDir) {
+                protected CommonPermTest init(Path targetDir) {
                     super.init(targetDir);
 
                     return this;
@@ -716,18 +727,18 @@ public class PayloadFilesManagerTest {
 
                     listDir("After deletion" , myTargetDir);
 
-                    final Set<File> unexpectedlyPresent = new HashSet<File>();
-                    for (File f : desiredAbsent) {
-                        if (f.exists()) {
+                    final Set<Path> unexpectedlyPresent = new HashSet<Path>();
+                    for (Path f : desiredAbsent) {
+                        if (Files.exists(f)) {
                             unexpectedlyPresent.add(f);
                         }
                     }
                     assertEquals("Unexpected files remain after replacement request",
                             Collections.EMPTY_SET, unexpectedlyPresent);
 
-                    final Set<File> unexpectedlyAbsent = new HashSet<File>();
-                    for (File f : desiredPresent) {
-                        if ( ! f.exists()) {
+                    final Set<Path> unexpectedlyAbsent = new HashSet<Path>();
+                    for (Path f : desiredPresent) {
+                        if ( ! Files.exists(f)) {
                             unexpectedlyAbsent.add(f);
                         }
                     }
@@ -737,9 +748,13 @@ public class PayloadFilesManagerTest {
 
                 @Override
                 protected void cleanup() {
-                    for (File f : desiredAbsent) {
-                        if (f.exists()) {
-                            f.delete();
+                    for (Path f : desiredAbsent) {
+                        if (Files.exists(f)) {
+                            try {
+                                Files.delete(f);
+                            } catch (IOException e) {
+                                // ignore
+                            }
                         }
                     }
                     PayloadFilesManagerTest.cleanup(origDir);
@@ -748,26 +763,29 @@ public class PayloadFilesManagerTest {
             }.init(targetDir).run("replacementTest");
         } finally {
             if (targetDir != null) {
-                FileUtils.whack(targetDir);
+                FileUtils.whack(targetDir.toFile());
             }
         }
     }
 
-    private static void listDir(final String title, final File dir) {
+    private static void listDir(final String title, final Path dir) {
         ////System.out.println(title);
         listDir(dir);
         ////System.out.println();
     }
 
-    private static void listDir(final File dir) {
-        if ( ! dir.exists()) {
+    private static void listDir(final Path dir) {
+        if ( ! Files.exists(dir)) {
             //System.out.println("Directory  " + dir.getAbsolutePath() + " does not exist");
         } else {
-            for (File f : dir.listFiles()) {
-                //System.out.println((f.isDirectory() ? "dir " : "    ") + f.getAbsolutePath());
-                if (f.isDirectory()) {
-                    listDir(f);
+            try (java.util.stream.Stream<Path> children = Files.list(dir)) {
+                for (Path f : children.collect(java.util.stream.Collectors.toList())) {
+                    if (Files.isDirectory(f)) {
+                        listDir(f);
+                    }
                 }
+            } catch (IOException e) {
+                // ignore
             }
         }
     }
@@ -778,15 +796,15 @@ public class PayloadFilesManagerTest {
         final String FILE_PREFIX = "x/y/z/";
         final String FILE_NAME = "fileB.txt";
 
-        final Set<File> desiredResults = new HashSet<File>();
+        final Set<Path> desiredResults = new HashSet<Path>();
 
         /*
          * Create a directory into which we'll transfer some small files.
          */
-        final File origDir = File.createTempFile("pfm", "");
-        origDir.delete();
+        final Path origDir = Files.createTempFile("pfm", "");
+        Files.delete(origDir);
 
-        File targetDir = null;
+        Path targetDir = null;
 
         try {
             /*
@@ -794,11 +812,11 @@ public class PayloadFilesManagerTest {
              * deliver the files.
              */
 
-            targetDir = File.createTempFile("tgt", "");
-            targetDir.delete();
-            targetDir.mkdir();
+            targetDir = Files.createTempFile("tgt", "");
+            Files.delete(targetDir);
+            Files.createDirectory(targetDir);
 
-            origDir.mkdir();
+            Files.createDirectory(origDir);
 
             /*
              * Add the directory first, then add a file in the directory.  That
@@ -806,20 +824,20 @@ public class PayloadFilesManagerTest {
              * lastModified time on the directory correctly.
              */
             final URI dirURI = URI.create(DIR);
-            final File dir = new File(origDir, DIR);
-            dir.mkdirs();
+            final Path dir = origDir.resolve(DIR);
+            Files.createDirectories(dir);
             desiredResults.add(dir);
 
-            final File file = new File(dir, FILE_NAME);
-            desiredResults.add(new File(targetDir.toURI().resolve(FILE_PREFIX + FILE_NAME)));
+            final Path file = dir.resolve(FILE_NAME);
+            desiredResults.add(Paths.get(targetDir.toUri().resolve(FILE_PREFIX + FILE_NAME)));
             writeFile(file, "Here is the File", "which has an", "additional line");
-            final long dirCreationTime = dir.lastModified();
+            final long dirCreationTime = Files.getLastModifiedTime(dir).toMillis();
 
 
             new CommonPermTest() {
 
                 @Override
-                protected CommonPermTest init(File targetDir) {
+                protected CommonPermTest init(Path targetDir) {
                     super.init(targetDir);
 
                     return this;
@@ -834,7 +852,7 @@ public class PayloadFilesManagerTest {
                             dir);
                     ob.attachFile(
                             "text/plain",
-                            URI.create(FILE_PREFIX + file.getName()),
+                            URI.create(FILE_PREFIX + file.getFileName().toString()),
                             "test-xfer",
                             file);
                 }
@@ -846,9 +864,9 @@ public class PayloadFilesManagerTest {
                      */
                     instance.processParts(ib);
 
-                    final URI extractedDirURI = myTargetDir.toURI().resolve(dirURI);
-                    final File extractedDir = new File(extractedDirURI);
-                    final long extractedLastModified = extractedDir.lastModified();
+                    final URI extractedDirURI = myTargetDir.toUri().resolve(dirURI);
+                    final Path extractedDir = Paths.get(extractedDirURI);
+                    final long extractedLastModified = Files.getLastModifiedTime(extractedDir).toMillis();
 
                     assertEquals("Directory lastModified mismatch after extraction",
                             dirCreationTime, extractedLastModified);
@@ -857,8 +875,12 @@ public class PayloadFilesManagerTest {
 
                 @Override
                 protected void cleanup() {
-                    for (File f : desiredResults) {
-                        f.delete();
+                    for (Path f : desiredResults) {
+                        try {
+                            Files.delete(f);
+                        } catch (IOException e) {
+                            // ignore
+                        }
                     }
                     PayloadFilesManagerTest.cleanup(origDir);
                 }
@@ -866,7 +888,7 @@ public class PayloadFilesManagerTest {
             }.init(targetDir).run("simplePermanentTransferDirTest");
         } finally {
             if (targetDir != null) {
-                FileUtils.whack(targetDir);
+                FileUtils.whack(targetDir.toFile());
             }
         }
     }
@@ -882,29 +904,29 @@ public class PayloadFilesManagerTest {
         final String FILE_B_PREFIX = DIR + Y_SUBDIR + Z_SUBDIR;
         final String FILE_B_NAME = "fileB.txt";
 
-        final Set<File> desiredResults = new HashSet<File>();
+        final Set<Path> desiredResults = new HashSet<Path>();
 
         /*
          * Create a directory into which we'll copy some small files.
          */
-        final File origDir = File.createTempFile("pfm", "");
-        origDir.delete();
-        origDir.mkdir();
+        final Path origDir = Files.createTempFile("pfm", "");
+        Files.delete(origDir);
+        Files.createDirectory(origDir);
 
-        final File dir = new File(origDir, DIR);
-        dir.mkdir();
-        final File ySubdir = new File(dir, Y_SUBDIR);
-        ySubdir.mkdir();
-        final File zSubdir = new File(dir, Y_SUBDIR + Z_SUBDIR);
-        zSubdir.mkdir();
+        final Path dir = origDir.resolve(DIR);
+        Files.createDirectory(dir);
+        final Path ySubdir = dir.resolve(Y_SUBDIR);
+        Files.createDirectory(ySubdir);
+        final Path zSubdir = dir.resolve(Y_SUBDIR + Z_SUBDIR);
+        Files.createDirectory(zSubdir);
 
-        final File fileA = new File(ySubdir, FILE_A_NAME);
-        final File fileB = new File(zSubdir, FILE_B_NAME);
+        final Path fileA = ySubdir.resolve(FILE_A_NAME);
+        final Path fileB = zSubdir.resolve(FILE_B_NAME);
 
         writeFile(fileA, "This is FileA", "with two lines of content");
         writeFile(fileB, "This is FileB", "with a" , "third line");
 
-        File targetDir = null;
+        Path targetDir = null;
 
         try {
             /*
@@ -912,12 +934,12 @@ public class PayloadFilesManagerTest {
              * deliver the files.
              */
 
-            targetDir = File.createTempFile("tgt", "");
-            targetDir.delete();
-            targetDir.mkdir();
+            targetDir = Files.createTempFile("tgt", "");
+            Files.delete(targetDir);
+            Files.createDirectory(targetDir);
 
-            desiredResults.add(new File(targetDir.toURI().resolve(FILE_A_PREFIX + FILE_A_NAME)));
-            desiredResults.add(new File(targetDir.toURI().resolve(FILE_B_PREFIX + FILE_B_NAME)));
+            desiredResults.add(Paths.get(targetDir.toUri().resolve(FILE_A_PREFIX + FILE_A_NAME)));
+            desiredResults.add(Paths.get(targetDir.toUri().resolve(FILE_B_PREFIX + FILE_B_NAME)));
 
             /*
              * Add the original directory recursively.
@@ -927,7 +949,7 @@ public class PayloadFilesManagerTest {
             new CommonPermTest() {
 
                 @Override
-                protected CommonPermTest init(File targetDir) {
+                protected CommonPermTest init(Path targetDir) {
                     super.init(targetDir);
 
                     return this;
@@ -949,11 +971,11 @@ public class PayloadFilesManagerTest {
                     /*
                      * Extract files to where we want them.
                      */
-                    final List<File> files = instance.processParts(ib);
+                    final List<Path> files = instance.processParts(ib);
 
-                    final Set<File> missing = new HashSet<File>();
-                    for (File f : desiredResults) {
-                        if ( ! f.exists()) {
+                    final Set<Path> missing = new HashSet<Path>();
+                    for (Path f : desiredResults) {
+                        if ( ! Files.exists(f)) {
                             missing.add(f);
                         }
                     }
@@ -964,8 +986,12 @@ public class PayloadFilesManagerTest {
 
                 @Override
                 protected void cleanup() {
-                    for (File f : desiredResults) {
-                        f.delete();
+                    for (Path f : desiredResults) {
+                        try {
+                            Files.delete(f);
+                        } catch (IOException e) {
+                            // ignore
+                        }
                     }
                     PayloadFilesManagerTest.cleanup(origDir);
                 }
@@ -973,7 +999,7 @@ public class PayloadFilesManagerTest {
             }.init(targetDir).run("simplePermanentRecursiveTransferTest");
         } finally {
             if (targetDir != null) {
-                FileUtils.whack(targetDir);
+                FileUtils.whack(targetDir.toFile());
             }
         }
     }
@@ -984,23 +1010,23 @@ public class PayloadFilesManagerTest {
         final String Y_SUBDIR = "y/";
         final String Z_SUBDIR = "z/";
 
-        final Set<File> desiredResults = new HashSet<File>();
+        final Set<Path> desiredResults = new HashSet<Path>();
 
         /*
          * Create a directory into which we'll copy some small files.
          */
-        final File origDir = File.createTempFile("pfm", "");
-        origDir.delete();
-        origDir.mkdir();
+        final Path origDir = Files.createTempFile("pfm", "");
+        Files.delete(origDir);
+        Files.createDirectory(origDir);
 
-        final File dir = new File(origDir, DIR);
-        dir.mkdir();
-        final File ySubdir = new File(dir, Y_SUBDIR);
-        ySubdir.mkdir();
-        final File zSubdir = new File(dir, Y_SUBDIR + Z_SUBDIR);
-        zSubdir.mkdir();
+        final Path dir = origDir.resolve(DIR);
+        Files.createDirectory(dir);
+        final Path ySubdir = dir.resolve(Y_SUBDIR);
+        Files.createDirectory(ySubdir);
+        final Path zSubdir = dir.resolve(Y_SUBDIR + Z_SUBDIR);
+        Files.createDirectory(zSubdir);
 
-        File targetDir = null;
+        Path targetDir = null;
 
         try {
             /*
@@ -1008,13 +1034,13 @@ public class PayloadFilesManagerTest {
              * deliver the files.
              */
 
-            targetDir = File.createTempFile("tgt", "");
-            targetDir.delete();
-            targetDir.mkdir();
+            targetDir = Files.createTempFile("tgt", "");
+            Files.delete(targetDir);
+            Files.createDirectory(targetDir);
 
-            desiredResults.add(new File(targetDir.toURI().resolve(DIR)));
-            desiredResults.add(new File(targetDir.toURI().resolve(DIR + Y_SUBDIR)));
-            desiredResults.add(new File(targetDir.toURI().resolve(DIR + Y_SUBDIR + Z_SUBDIR)));
+            desiredResults.add(Paths.get(targetDir.toUri().resolve(DIR)));
+            desiredResults.add(Paths.get(targetDir.toUri().resolve(DIR + Y_SUBDIR)));
+            desiredResults.add(Paths.get(targetDir.toUri().resolve(DIR + Y_SUBDIR + Z_SUBDIR)));
 
             /*
              * Add the original directory recursively.
@@ -1024,7 +1050,7 @@ public class PayloadFilesManagerTest {
             new CommonPermTest() {
 
                 @Override
-                protected CommonPermTest init(File targetDir) {
+                protected CommonPermTest init(Path targetDir) {
                     super.init(targetDir);
 
                     return this;
@@ -1048,9 +1074,9 @@ public class PayloadFilesManagerTest {
                      */
                     instance.processParts(ib);
 
-                    final Set<File> missing = new HashSet<File>();
-                    for (File f : desiredResults) {
-                        if ( ! f.exists()) {
+                    final Set<Path> missing = new HashSet<Path>();
+                    for (Path f : desiredResults) {
+                        if ( ! Files.exists(f)) {
                             missing.add(f);
                         }
                     }
@@ -1061,8 +1087,12 @@ public class PayloadFilesManagerTest {
 
                 @Override
                 protected void cleanup() {
-                    for (File f : desiredResults) {
-                        f.delete();
+                    for (Path f : desiredResults) {
+                        try {
+                            Files.delete(f);
+                        } catch (IOException e) {
+                            // ignore
+                        }
                     }
                     PayloadFilesManagerTest.cleanup(origDir);
                 }
@@ -1070,7 +1100,7 @@ public class PayloadFilesManagerTest {
             }.init(targetDir).run("simplePermanentRecursiveTransferDirOnlyTest");
         } finally {
             if (targetDir != null) {
-                FileUtils.whack(targetDir);
+                FileUtils.whack(targetDir.toFile());
             }
         }
     }
@@ -1086,18 +1116,18 @@ public class PayloadFilesManagerTest {
         /*
          * Create a directory into which we'll copy some small files.
          */
-        final File origDir = File.createTempFile("pfm", "");
-        origDir.delete();
-        origDir.mkdir();
+        final Path origDir = Files.createTempFile("pfm", "");
+        Files.delete(origDir);
+        Files.createDirectory(origDir);
 
-        final File dir = new File(origDir, DIR);
-        dir.mkdir();
-        final File ySubdir = new File(dir, Y_SUBDIR);
-        ySubdir.mkdir();
-        final File zSubdir = new File(ySubdir, Z_SUBDIR);
-        zSubdir.mkdir();
+        final Path dir = origDir.resolve(DIR);
+        Files.createDirectory(dir);
+        final Path ySubdir = dir.resolve(Y_SUBDIR);
+        Files.createDirectory(ySubdir);
+        final Path zSubdir = ySubdir.resolve(Z_SUBDIR);
+        Files.createDirectory(zSubdir);
 
-        File targetDir = null;
+        Path targetDir = null;
 
         try {
             /*
@@ -1105,9 +1135,9 @@ public class PayloadFilesManagerTest {
              * deliver the files.
              */
 
-            targetDir = File.createTempFile("tgt", "");
-            targetDir.delete();
-            targetDir.mkdir();
+            targetDir = Files.createTempFile("tgt", "");
+            Files.delete(targetDir);
+            Files.createDirectory(targetDir);
 
             desiredResultsNamePrefixes.add("/x");
             desiredResultsNamePrefixes.add("/x/y");
@@ -1136,14 +1166,14 @@ public class PayloadFilesManagerTest {
                     /*
                      * Extract files to where we want them.
                      */
-                    final List<File> files = instance.processParts(ib);
+                    final List<Path> files = instance.processParts(ib);
 
                   checkNextFile:
-                    for (File f : files) {
+                    for (Path f : files) {
 
                         for (ListIterator<String> it = desiredResultsNamePrefixes.listIterator(); it.hasNext();) {
-                            final String desiredPrefix = it.next().replace("/", File.separator);
-                            if (f.getPath().contains(desiredPrefix)) {
+                            final String desiredPrefix = it.next().replace("/", java.io.File.separator);
+                            if (f.toString().contains(desiredPrefix)) {
                                 it.remove();
                                 continue checkNextFile;
                             }
@@ -1163,7 +1193,7 @@ public class PayloadFilesManagerTest {
             }.run("simpleTempRecursiveTransferDirOnlyTest");
         } finally {
             if (targetDir != null) {
-                FileUtils.whack(targetDir);
+                FileUtils.whack(targetDir.toFile());
             }
         }
     }
@@ -1178,8 +1208,7 @@ public class PayloadFilesManagerTest {
     @Test
     public void testTempRejectsRelativeTraversalOutsideTargetDir() throws Exception {
         // Temp stages into java.io.tmpdir/xfer-NNN/, so "../../" lands in the parent of java.io.tmpdir
-        final File escaped = new File(new File(System.getProperty("java.io.tmpdir")).getCanonicalFile().getParentFile(),
-                "fish-14853-should-not-exist.txt");
+        final Path escaped = Path.of(System.getProperty("java.io.tmpdir")).toRealPath().getParent().resolve("fish-14853-should-not-exist.txt");
 
         new CommonTempTest() {
 
@@ -1198,7 +1227,7 @@ public class PayloadFilesManagerTest {
                     assertTrue("Unexpected exception message: " + expected.getMessage(),
                             expected.getMessage() != null && expected.getMessage().contains("outside"));
                 }
-                assertFalse("File must not have been written outside the target directory", escaped.exists());
+                assertFalse("File must not have been written outside the target directory", Files.exists(escaped));
             }
 
             @Override
@@ -1216,14 +1245,14 @@ public class PayloadFilesManagerTest {
     @Test
     public void testTempRejectsEscapeViaSymlinkInsideTargetDir() throws Exception {
         final PayloadFilesManager.Temp instance = new PayloadFilesManager.Temp(Logger.getAnonymousLogger());
-        final File outsideDir = File.createTempFile("fish14853-symlink-outside", "");
-        outsideDir.delete();
-        outsideDir.mkdir();
+        final Path outsideDir = Files.createTempFile("fish14853-symlink-outside", "");
+        Files.delete(outsideDir);
+        Files.createDirectory(outsideDir);
 
         try {
-            final File linkFile = new File(instance.getTargetDir(), "evil-link");
+            final Path linkFile = instance.getTargetDir().resolve("evil-link");
             try {
-                Files.createSymbolicLink(linkFile.toPath(), outsideDir.toPath());
+                Files.createSymbolicLink(linkFile, outsideDir);
             } catch (UnsupportedOperationException | IOException e) {
                 Assume.assumeNoException("Symlinks are not creatable in this test environment", e);
             }
@@ -1233,14 +1262,14 @@ public class PayloadFilesManagerTest {
             ob.addPart("application/octet-stream", "evil-link/fish-14853-escaped.txt", props,
                     "must not land outside the target directory via the symlink");
 
-            final File tempZipFile = File.createTempFile("testzip", ".zip");
+            final Path tempZipFile = Files.createTempFile("testzip", ".zip");
             try {
-                final OutputStream os = new BufferedOutputStream(new FileOutputStream(tempZipFile));
+                final OutputStream os = new BufferedOutputStream(Files.newOutputStream(tempZipFile));
                 ob.writeTo(os);
                 os.close();
 
                 final Payload.Inbound ib = PayloadImpl.Inbound.newInstance(
-                        "application/zip", new BufferedInputStream(new FileInputStream(tempZipFile)));
+                        "application/zip", new BufferedInputStream(Files.newInputStream(tempZipFile)));
                 try {
                     instance.processParts(ib);
                     fail("Expected an IOException rejecting a part that escapes the target directory via a symlink");
@@ -1248,11 +1277,11 @@ public class PayloadFilesManagerTest {
                     // expected
                 }
             } finally {
-                tempZipFile.delete();
+                Files.delete(tempZipFile);
             }
 
             assertFalse("File must not have been written outside the target directory via the symlink",
-                    new File(outsideDir, "fish-14853-escaped.txt").exists());
+                    Files.exists(outsideDir.resolve("fish-14853-escaped.txt")));
         } finally {
             instance.cleanup();
             PayloadFilesManagerTest.cleanup(outsideDir);
@@ -1261,15 +1290,15 @@ public class PayloadFilesManagerTest {
 
     @Test
     public void testTempRejectsAbsoluteFileXferRoot() throws Exception {
-        final File outsideDir = File.createTempFile("fish14853-outside", "");
-        outsideDir.delete();
+        final Path outsideDir = Files.createTempFile("fish14853-outside", "");
+        Files.delete(outsideDir);
 
         new CommonTempTest() {
 
             @Override
             protected void addParts(Outbound ob, PayloadFilesManager instance) throws Exception {
                 final Properties props = fileXferProps();
-                props.setProperty("file-xfer-root", outsideDir.getAbsolutePath());
+                props.setProperty("file-xfer-root", outsideDir.toAbsolutePath().toString());
                 ob.addPart("application/octet-stream", "fish-14853-should-not-exist.txt", props,
                         "content that must never be written outside the staging directory");
             }
@@ -1283,7 +1312,7 @@ public class PayloadFilesManagerTest {
                     // expected
                 }
                 assertFalse("File must not have been written via an absolute file-xfer-root",
-                        new File(outsideDir, "fish-14853-should-not-exist.txt").exists());
+                        Files.exists(outsideDir.resolve("fish-14853-should-not-exist.txt")));
             }
 
             @Override
@@ -1296,10 +1325,10 @@ public class PayloadFilesManagerTest {
 
     @Test
     public void testTempRejectsFileRemovalOutsideTargetDir() throws Exception {
-        final File victimDir = File.createTempFile("fish14853-victim-dir", "");
-        victimDir.delete();
-        victimDir.mkdir();
-        final File victim = new File(victimDir, "do-not-delete.txt");
+        final Path victimDir = Files.createTempFile("fish14853-victim-dir", "");
+        Files.delete(victimDir);
+        Files.createDirectory(victimDir);
+        final Path victim = victimDir.resolve("do-not-delete.txt");
         writeFile(victim, "must survive the confined file-remove attempt");
 
         new CommonTempTest() {
@@ -1308,8 +1337,8 @@ public class PayloadFilesManagerTest {
             protected void addParts(Outbound ob, PayloadFilesManager instance) throws Exception {
                 final Properties props = new Properties();
                 props.setProperty("data-request-type", "file-remove");
-                props.setProperty("file-xfer-root", victimDir.getAbsolutePath());
-                ob.addPart("application/octet-stream", victim.getName(), props, "placeholder");
+                props.setProperty("file-xfer-root", victimDir.toAbsolutePath().toString());
+                ob.addPart("application/octet-stream", victim.getFileName().toString(), props, "placeholder");
             }
 
             @Override
@@ -1320,7 +1349,7 @@ public class PayloadFilesManagerTest {
                 } catch (IOException expected) {
                     // expected
                 }
-                assertTrue("Victim file outside the target directory must not have been deleted", victim.exists());
+                assertTrue("Victim file outside the target directory must not have been deleted", Files.exists(victim));
             }
 
             @Override
@@ -1333,12 +1362,12 @@ public class PayloadFilesManagerTest {
 
     @Test
     public void testTempRejectsFileReplacementOutsideTargetDir() throws Exception {
-        final File victimDir = File.createTempFile("fish14853-replace-victim-dir", "");
-        victimDir.delete();
-        victimDir.mkdir();
-        final File victim = new File(victimDir, "do-not-overwrite.txt");
+        final Path victimDir = Files.createTempFile("fish14853-replace-victim-dir", "");
+        Files.delete(victimDir);
+        Files.createDirectory(victimDir);
+        final Path victim = victimDir.resolve("do-not-overwrite.txt");
         writeFile(victim, "must survive the confined file-replace attempt");
-        final byte[] originalContent = Files.readAllBytes(victim.toPath());
+        final byte[] originalContent = Files.readAllBytes(victim);
 
         new CommonTempTest() {
 
@@ -1346,8 +1375,8 @@ public class PayloadFilesManagerTest {
             protected void addParts(Outbound ob, PayloadFilesManager instance) throws Exception {
                 final Properties props = new Properties();
                 props.setProperty("data-request-type", "file-replace");
-                props.setProperty("file-xfer-root", victimDir.getAbsolutePath());
-                ob.addPart("application/octet-stream", victim.getName(), props, "replacement content");
+                props.setProperty("file-xfer-root", victimDir.toAbsolutePath().toString());
+                ob.addPart("application/octet-stream", victim.getFileName().toString(), props, "replacement content");
             }
 
             @Override
@@ -1358,9 +1387,9 @@ public class PayloadFilesManagerTest {
                 } catch (IOException expected) {
                     // expected
                 }
-                assertTrue("Victim file outside the target directory must not have been deleted", victim.exists());
+                assertTrue("Victim file outside the target directory must not have been deleted", Files.exists(victim));
                 assertArrayEquals("Victim file outside the target directory must not have been overwritten",
-                        originalContent, Files.readAllBytes(victim.toPath()));
+                        originalContent, Files.readAllBytes(victim));
             }
 
             @Override
@@ -1373,13 +1402,13 @@ public class PayloadFilesManagerTest {
 
     @Test
     public void testConfinedPermRejectsAbsoluteFileXferRoot() throws Exception {
-        final File targetDir = File.createTempFile("fish14853-confined-tgt", "");
-        targetDir.delete();
-        targetDir.mkdir();
+        final Path targetDir = Files.createTempFile("fish14853-confined-tgt", "");
+        Files.delete(targetDir);
+        Files.createDirectory(targetDir);
 
-        final File outsideDir = File.createTempFile("fish14853-confined-outside", "");
-        outsideDir.delete();
-        outsideDir.mkdir();
+        final Path outsideDir = Files.createTempFile("fish14853-confined-outside", "");
+        Files.delete(outsideDir);
+        Files.createDirectory(outsideDir);
 
         try {
             new CommonPermTest() {
@@ -1387,7 +1416,7 @@ public class PayloadFilesManagerTest {
                 @Override
                 protected void addParts(Outbound ob, PayloadFilesManager instance) throws Exception {
                     final Properties props = fileXferProps();
-                    props.setProperty("file-xfer-root", outsideDir.getAbsolutePath());
+                    props.setProperty("file-xfer-root", outsideDir.toAbsolutePath().toString());
                     ob.addPart("application/octet-stream", "fish-14853-should-not-exist.txt", props,
                             "content that must never escape a confined Perm manager");
                 }
@@ -1401,7 +1430,7 @@ public class PayloadFilesManagerTest {
                         // expected
                     }
                     assertFalse("File must not have been written outside the confined Perm's target directory",
-                            new File(outsideDir, "fish-14853-should-not-exist.txt").exists());
+                            Files.exists(outsideDir.resolve("fish-14853-should-not-exist.txt")));
                 }
 
                 @Override
@@ -1410,8 +1439,8 @@ public class PayloadFilesManagerTest {
 
             }.init(targetDir, true).run("testConfinedPermRejectsAbsoluteFileXferRoot");
         } finally {
-            FileUtils.whack(targetDir);
-            FileUtils.whack(outsideDir);
+            FileUtils.whack(targetDir.toFile());
+            FileUtils.whack(outsideDir.toFile());
         }
     }
 
@@ -1422,13 +1451,13 @@ public class PayloadFilesManagerTest {
      */
     @Test
     public void testUnconfinedPermStillHonoursAbsoluteFileXferRoot() throws Exception {
-        final File targetDir = File.createTempFile("fish14853-unconfined-tgt", "");
-        targetDir.delete();
-        targetDir.mkdir();
+        final Path targetDir = Files.createTempFile("fish14853-unconfined-tgt", "");
+        Files.delete(targetDir);
+        Files.createDirectory(targetDir);
 
-        final File outsideDir = File.createTempFile("fish14853-unconfined-outside", "");
-        outsideDir.delete();
-        outsideDir.mkdir();
+        final Path outsideDir = Files.createTempFile("fish14853-unconfined-outside", "");
+        Files.delete(outsideDir);
+        Files.createDirectory(outsideDir);
 
         try {
             new CommonPermTest() {
@@ -1436,7 +1465,7 @@ public class PayloadFilesManagerTest {
                 @Override
                 protected void addParts(Outbound ob, PayloadFilesManager instance) throws Exception {
                     final Properties props = fileXferProps();
-                    props.setProperty("file-xfer-root", outsideDir.getAbsolutePath());
+                    props.setProperty("file-xfer-root", outsideDir.toAbsolutePath().toString());
                     ob.addPart("application/octet-stream", "legitimate-retrieve.txt", props,
                             "trusted client-directed content");
                 }
@@ -1445,7 +1474,7 @@ public class PayloadFilesManagerTest {
                 protected void checkResults(Inbound ib, PayloadFilesManager instance) throws Exception {
                     instance.processParts(ib);
                     assertTrue("A non-confined Perm manager must still honour an absolute file-xfer-root",
-                            new File(outsideDir, "legitimate-retrieve.txt").exists());
+                            Files.exists(outsideDir.resolve("legitimate-retrieve.txt")));
                 }
 
                 @Override
@@ -1454,28 +1483,32 @@ public class PayloadFilesManagerTest {
 
             }.init(targetDir, false).run("testUnconfinedPermStillHonoursAbsoluteFileXferRoot");
         } finally {
-            FileUtils.whack(targetDir);
-            FileUtils.whack(outsideDir);
+            FileUtils.whack(targetDir.toFile());
+            FileUtils.whack(outsideDir.toFile());
         }
     }
 
-    private static void cleanup(final File... files) {
+    private static void cleanup(final Path... files) {
         boolean ok = true;
-        for (File f : files) {
+        for (Path f : files) {
             /*
              * If this is a directory we've been asked to clean up then
              * clean it recursively.
              */
-            if (f.isDirectory()) {
-                if ( ! FileUtils.whack(f)) {
-                    System.err.println("** Could not whack " + f.getAbsolutePath());
+            if (Files.isDirectory(f)) {
+                if ( ! FileUtils.whack(f.toFile())) {
+                    System.err.println("** Could not whack " + f.toAbsolutePath());
                     ok = false;
                 }
             } else {
-                if ( f.exists() && ! f.delete()) {
-                    System.err.println("** Could not clean up " + f.getAbsolutePath());
-                    ok = false;
-                    f.deleteOnExit();
+                if ( Files.exists(f)) {
+                    try {
+                        Files.delete(f);
+                    } catch (IOException e) {
+                        System.err.println("** Could not clean up " + f.toAbsolutePath());
+                        ok = false;
+                        FileUtils.deleteOnExit(f);
+                    }
                 }
             }
         }
@@ -1484,8 +1517,8 @@ public class PayloadFilesManagerTest {
         }
     }
     
-    private void writeFile(final File file, final String... content) throws FileNotFoundException {
-        PrintStream ps = new PrintStream(file);
+    private void writeFile(final Path file, final String... content) throws IOException {
+        PrintStream ps = new PrintStream(Files.newOutputStream(file));
         for (String s : content) {
             ps.println(s);
         }
@@ -1535,29 +1568,29 @@ public class PayloadFilesManagerTest {
         protected abstract void cleanup();
 
         public void run(String testName) throws Exception {
-            File tempZipFile = null;
+            Path tempZipFile = null;
 
             //System.out.println(testName);
 
 
             try {
-                tempZipFile = File.createTempFile("testzip", ".zip");
+                tempZipFile = Files.createTempFile("testzip", ".zip");
                 Payload.Outbound ob = PayloadImpl.Outbound.newInstance();
 
                 addParts(ob, instance());
 
                 OutputStream os;
-                ob.writeTo(os = new BufferedOutputStream(new FileOutputStream(tempZipFile)));
+                ob.writeTo(os = new BufferedOutputStream(Files.newOutputStream(tempZipFile)));
                 os.close();
 
-                Payload.Inbound ib = PayloadImpl.Inbound.newInstance(payloadType, new BufferedInputStream(new FileInputStream(tempZipFile)));
+                Payload.Inbound ib = PayloadImpl.Inbound.newInstance(payloadType, new BufferedInputStream(Files.newInputStream(tempZipFile)));
 
                 checkResults(ib, instance());
 
                 cleanup();
             } finally {
                 if (tempZipFile != null) {
-                    tempZipFile.delete();
+                    Files.delete(tempZipFile);
                 }
             }
 
@@ -1590,9 +1623,9 @@ public class PayloadFilesManagerTest {
 
     private abstract class CommonPermTest extends CommonTest {
         private PayloadFilesManager.Perm permInstance;
-        protected File myTargetDir;
+        protected Path myTargetDir;
 
-        protected CommonPermTest init(final File targetDir) {
+        protected CommonPermTest init(final Path targetDir) {
             return init(targetDir, true);
         }
 
@@ -1602,7 +1635,7 @@ public class PayloadFilesManagerTest {
          * targetDir (FISH-14853); if false, builds one with
          * {@link PayloadFilesManager.Perm#unconfined}, which does not.
          */
-        protected CommonPermTest init(final File targetDir, final boolean confined) {
+        protected CommonPermTest init(final Path targetDir, final boolean confined) {
             permInstance = confined
                     ? new PayloadFilesManager.Perm(targetDir, null, debugLogger())
                     : PayloadFilesManager.Perm.unconfined(targetDir, null, debugLogger(), null);

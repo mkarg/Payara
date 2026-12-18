@@ -58,6 +58,7 @@ import jakarta.inject.Singleton;
 
 import javax.naming.InitialContext;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.Map;
 
 /**
@@ -78,7 +79,7 @@ public class ServerContextImpl implements ServerContext, PostConstruct {
     @Inject
     ServiceLocator services;
 
-    File instanceRoot;
+    Path instanceRoot;
     String[] args;
 
     /** Creates a new instance of ServerContextImpl */
@@ -92,7 +93,7 @@ public class ServerContextImpl implements ServerContext, PostConstruct {
         }
     }
     
-    public File getInstanceRoot() {
+    public Path getInstanceRoot() {
         return instanceRoot;
     }
 
@@ -109,9 +110,9 @@ public class ServerContextImpl implements ServerContext, PostConstruct {
     }
 
     public String getServerConfigURL() {
-        File domainXML = new File(instanceRoot, ServerEnvironmentImpl.kConfigDirName);
-        domainXML = new File(domainXML, ServerEnvironmentImpl.kConfigXMLFileName);
-        return domainXML.toURI().toString();
+        Path domainXML = instanceRoot.resolve(ServerEnvironmentImpl.kConfigDirName);
+        domainXML = domainXML.resolve(ServerEnvironmentImpl.kConfigXMLFileName);
+        return domainXML.toUri().toString();
     }
 
     public com.sun.enterprise.config.serverbeans.Server getConfigBean() {

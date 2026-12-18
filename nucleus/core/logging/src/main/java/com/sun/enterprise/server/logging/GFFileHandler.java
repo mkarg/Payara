@@ -191,7 +191,7 @@ public class GFFileHandler extends StreamHandler implements
         File logFile = new File(filename);
         absoluteServerLogName = filename;
         if (!logFile.isAbsolute()) {
-            logFile = new File(env.getInstanceRoot(), filename);
+            logFile = env.getInstanceRoot().resolve(filename).toFile();
             absoluteServerLogName = env.getInstanceRoot() + File.separator + filename;
         }
         changeFileName(logFile);
@@ -487,7 +487,7 @@ public class GFFileHandler extends StreamHandler implements
 
         logFileProperty = manager.getProperty(cname + ".file");
         if(logFileProperty==null || logFileProperty.trim().equals("")) {
-            logFileProperty = env.getInstanceRoot().getAbsolutePath() + File.separator + LOGS_DIR + File.separator +
+            logFileProperty = env.getInstanceRoot().toAbsolutePath() + File.separator + LOGS_DIR + File.separator +
                     LOG_FILE_NAME;
         }
 
@@ -1079,7 +1079,7 @@ public class GFFileHandler extends StreamHandler implements
         String logFileName = TranslatedConfigView.expandConfigValue(fileName);
         File logFile = new File(logFileName);
          if (!logFile.isAbsolute()) {
-            logFile = new File(env.getInstanceRoot(), logFileName);
+            logFile = env.getInstanceRoot().resolve(logFileName).toFile();
          }
         changeFileName(logFile);
         absoluteServerLogName = logFileName;

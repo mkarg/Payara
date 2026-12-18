@@ -41,6 +41,8 @@
 
 package org.glassfish.deployment.common;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import com.sun.enterprise.config.serverbeans.ServerTags;
 import org.glassfish.deployment.versioning.VersioningUtils;
 import java.lang.instrument.ClassFileTransformer;
@@ -125,7 +127,7 @@ public class DeploymentContextImpl implements ExtendedDeploymentContext, PreDest
     String moduleUri = null;
     private String tenant = null;
     private String originalAppName = null;
-    private File tenantDir = null;
+    private Path tenantDir = null;
 
     /**
      * Creates a new instance of DeploymentContext
@@ -309,23 +311,23 @@ public class DeploymentContextImpl implements ExtendedDeploymentContext, PreDest
      *         passed in subDirName. Returns the root scratch dir if the
      *         passed in value is null.
      */
-    public File getScratchDir(String subDirName) {
-        File rootScratchDir = env.getApplicationStubPath();
+    public Path getScratchDir(String subDirName) {
+        Path rootScratchDir = env.getApplicationStubPath();
         if (tenant != null && originalAppName != null) {
             // multi-tenant case
             rootScratchDir = getRootScratchTenantDirForApp(originalAppName);
-            rootScratchDir = new File(rootScratchDir, tenant);
+            rootScratchDir = rootScratchDir.resolve(tenant);
             if (subDirName != null ) {
-                rootScratchDir = new File(rootScratchDir, subDirName);
+                rootScratchDir = rootScratchDir.resolve(subDirName);
             }
             return rootScratchDir;
         } else {
             // regular case
             if (subDirName != null ) {
-                rootScratchDir = new File(rootScratchDir, subDirName);
+                rootScratchDir = rootScratchDir.resolve(subDirName);
             }
             String appDirName = VersioningUtils.getRepositoryName(parameters.name());
-            return new File(rootScratchDir, appDirName);
+            return rootScratchDir.resolve(appDirName);
         }
     }
 
@@ -528,37 +530,37 @@ public class DeploymentContextImpl implements ExtendedDeploymentContext, PreDest
             // need to remove generated/xml, generated/ejb, generated/jsp, 
 
             // remove generated/xml
-            File generatedXmlRoot = getScratchDir("xml");
-            FileUtils.whack(generatedXmlRoot);
+            Path generatedXmlRoot = getScratchDir("xml");
+            FileUtils.whack(generatedXmlRoot.toFile());
 
             // remove generated/ejb
-            File generatedEjbRoot = getScratchDir("ejb");
+            Path generatedEjbRoot = getScratchDir("ejb");
             // recursively delete...
-            FileUtils.whack(generatedEjbRoot);
+            FileUtils.whack(generatedEjbRoot.toFile());
 
             // remove generated/jsp
-            File generatedJspRoot = getScratchDir("jsp");
+            Path generatedJspRoot = getScratchDir("jsp");
             // recursively delete...
-            FileUtils.whack(generatedJspRoot);
+            FileUtils.whack(generatedJspRoot.toFile());
 
             // remove the internal archive directory which holds the original
             // archive (and possibly deployment plan) that cluster sync can use
-            FileUtils.whack(getAppInternalDir());
+            FileUtils.whack(getAppInternalDir().toFile());
 
-            FileUtils.whack(getAppAltDDDir());
+            FileUtils.whack(getAppAltDDDir().toFile());
 
              // remove the root tenant dir for this application
-            FileUtils.whack(getRootTenantDirForApp(parameters.name()));
+            FileUtils.whack(getRootTenantDirForApp(parameters.name()).toFile());
 
             // remove the root tenant generated dir root for this application
-            FileUtils.whack(getRootScratchTenantDirForApp(parameters.name()));
+            FileUtils.whack(getRootScratchTenantDirForApp(parameters.name()).toFile());
         } else if (parameters.origin == OpsParams.Origin.mt_unprovision) {
             // for unprovision application, remove the tenant dir
-            FileUtils.whack(tenantDir);
+            FileUtils.whack(tenantDir.toFile());
 
             // and remove the generated dir
-            File generatedRoot = getScratchDir(null);
-            FileUtils.whack(generatedRoot);
+            Path generatedRoot = getScratchDir(null);
+            FileUtils.whack(generatedRoot.toFile());
         }
     }
 
@@ -657,14 +659,14 @@ public class DeploymentContextImpl implements ExtendedDeploymentContext, PreDest
         return actionReport;
     }
 
-    public File getAppInternalDir() {
-        final File internalDir = new File(env.getApplicationRepositoryPath(), INTERNAL_DIR_NAME);
-        return new File(internalDir, VersioningUtils.getRepositoryName(parameters.name()));
+    public Path getAppInternalDir() {
+        final Path internalDir = env.getApplicationRepositoryPath().resolve(INTERNAL_DIR_NAME);
+        return internalDir.resolve(VersioningUtils.getRepositoryName(parameters.name()));
     }
 
-    public File getAppAltDDDir() {
-        final File altDDDir = env.getApplicationAltDDPath();
-        return new File(altDDDir, VersioningUtils.getRepositoryName(parameters.name()));
+    public Path getAppAltDDDir() {
+        final Path altDDDir = env.getApplicationAltDDPath();
+        return altDDDir.resolve(VersioningUtils.getRepositoryName(parameters.name()));
     }
 
     public void setTenant(final String tenant, final String appName) {
@@ -673,30 +675,33 @@ public class DeploymentContextImpl implements ExtendedDeploymentContext, PreDest
         tenantDir = initTenantDir();
     }
 
-    private File initTenantDir() {
+    private Path initTenantDir() {
         if (tenant == null || originalAppName == null) {
             return null;
         }
-        File f = getRootTenantDirForApp(originalAppName);
-        f = new File(f, tenant);
-        if (!f.exists() && !f.mkdirs()) {
-          if (deplLogger.isLoggable(FINEST)) {
-              deplLogger.log(FINEST, "Unable to create directory {0}", f.getAbsolutePath());
-          }
-          
+        Path f = getRootTenantDirForApp(originalAppName);
+        f = f.resolve(tenant);
+        if (!Files.exists(f)) {
+            try {
+                Files.createDirectories(f);
+            } catch (IOException e) {
+                if (deplLogger.isLoggable(FINEST)) {
+                    deplLogger.log(FINEST, "Unable to create directory {0}", f.toAbsolutePath());
+                }
+            }
         }
         return f;
     }
 
-    private File getRootTenantDirForApp(String appName) {
-        File rootTenantDir = new File(env.getApplicationRepositoryPath(), APP_TENANTS_SUBDIR_NAME);
-        File rootTenantDirForApp = new File(rootTenantDir, appName);
+    private Path getRootTenantDirForApp(String appName) {
+        Path rootTenantDir = env.getApplicationRepositoryPath().resolve(APP_TENANTS_SUBDIR_NAME);
+        Path rootTenantDirForApp = rootTenantDir.resolve(appName);
         return rootTenantDirForApp;
     }
 
-    private File getRootScratchTenantDirForApp(String appName) {
-        File rootScratchTenantDir = new File(env.getApplicationStubPath(), APP_TENANTS_SUBDIR_NAME);
-        File rootScratchTenantDirForApp = new File(rootScratchTenantDir, appName);
+    private Path getRootScratchTenantDirForApp(String appName) {
+        Path rootScratchTenantDir = env.getApplicationStubPath().resolve(APP_TENANTS_SUBDIR_NAME);
+        Path rootScratchTenantDirForApp = rootScratchTenantDir.resolve(appName);
         return rootScratchTenantDirForApp;
     }
 
@@ -706,7 +711,7 @@ public class DeploymentContextImpl implements ExtendedDeploymentContext, PreDest
     }
 
     @Override
-    public File getTenantDir() {
+    public Path getTenantDir() {
         return tenantDir;
     }
 
@@ -748,8 +753,9 @@ public class DeploymentContextImpl implements ExtendedDeploymentContext, PreDest
         prepareScratchDir(getScratchDir("jsp"));
     }
 
-    private void prepareScratchDir(File f) throws IOException {
-        if (!f.isDirectory() && !f.mkdirs())
-            throw new IOException("Cannot create scratch directory : " + f.getAbsolutePath());
+    private void prepareScratchDir(Path f) throws IOException {
+        if (!Files.isDirectory(f)) {
+            Files.createDirectories(f);
+        }
     }
 }

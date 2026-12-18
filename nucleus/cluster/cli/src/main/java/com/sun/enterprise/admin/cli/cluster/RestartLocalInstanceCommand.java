@@ -59,6 +59,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /**
  * Restart a local server instance.
@@ -84,9 +86,9 @@ public class RestartLocalInstanceCommand extends SynchronizeInstanceCommand {
             logger.finer(toString());
         }
 
-        File serverDir = getServerDirs().getServerDir();
+        Path serverDir = getServerDirs().getServerDir();
 
-        if (serverDir == null || !serverDir.isDirectory()) {
+        if (serverDir == null || !Files.isDirectory(serverDir)) {
             return noSuchInstance();
         }
 
@@ -100,8 +102,8 @@ public class RestartLocalInstanceCommand extends SynchronizeInstanceCommand {
         if (sync.equals("none")) {
             logger.info(Strings.get("Instance.nosync"));
         } else if (!synchronizeInstance()) {
-            File domainXml = new File(new File(instanceDir, "config"), "domain.xml");
-            if (!domainXml.exists()) {
+            java.nio.file.Path domainXml = instanceDir.resolve("config").resolve("domain.xml");
+            if (!java.nio.file.Files.exists(domainXml)) {
                 logger.info(Strings.get("Instance.nodomainxml"));
                 return ERROR;
             }
@@ -187,7 +189,7 @@ public class RestartLocalInstanceCommand extends SynchronizeInstanceCommand {
     }
 
     @Override
-    protected boolean mkdirs(File f) {
+    protected boolean mkdirs(Path f) {
         // we definitely do NOT want dirs created for this instance if they don't exist!
         return false;
     }
@@ -200,9 +202,9 @@ public class RestartLocalInstanceCommand extends SynchronizeInstanceCommand {
             throw new CommandException("Timeout must be at least 1 second long.");
         }
 
-        File dir = getServerDirs().getServerDir();
+        Path dir = getServerDirs().getServerDir();
 
-        if (!dir.isDirectory()) {
+        if (!Files.isDirectory(dir)) {
             throw new CommandException(Strings.get("Instance.noSuchInstance"));
         }
     }

@@ -48,7 +48,8 @@ import fish.payara.nucleus.hazelcast.HazelcastConfigSpecificConfiguration;
 import fish.payara.nucleus.hazelcast.HazelcastCore;
 import fish.payara.nucleus.hazelcast.HazelcastRuntimeConfiguration;
 import java.beans.PropertyVetoException;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
@@ -230,8 +231,8 @@ public class SetHazelcastConfiguration implements AdminCommand, DeploymentTarget
             return;
         }
         if (configFile != null && !"hazelcast-config.xml".equals(configFile)) {
-            File configFile = new File(this.configFile);
-            if (!configFile.exists()) {
+            Path configFilePath = Path.of(this.configFile);
+            if (!Files.exists(configFilePath)) {
                 String message = "Hazelcast config file not found: " + this.configFile;
                 logger.log(Level.INFO, message);
                 actionReport.setMessage(message);
@@ -239,11 +240,11 @@ public class SetHazelcastConfiguration implements AdminCommand, DeploymentTarget
                 return;
             }
             try {
-                final String fileName = configFile.getName();
+                final String fileName = configFilePath.getFileName().toString();
                 if (fileName.endsWith(".xml")) {
-                    new FileSystemXmlConfig(configFile);
+                    new FileSystemXmlConfig(this.configFile);
                 } else if (fileName.endsWith(".yaml") || fileName.endsWith(".yml")) {
-                    new FileSystemYamlConfig((configFile));
+                    new FileSystemYamlConfig(this.configFile);
                 } else {
                     String message = "Hazelcast config file type not allowed. Should be a XML or YAML file.";
                     logger.log(Level.INFO, message);
@@ -503,8 +504,8 @@ public class SetHazelcastConfiguration implements AdminCommand, DeploymentTarget
     }
 
     private void checkForDatagridKey(ActionReport actionReport) {
-        File datagridKey = new File(server.getConfigDirPath().getPath() + File.separator + "datagrid-key");
-        if (!datagridKey.exists()) {
+        Path datagridKey = server.getConfigDirPath().resolve("datagrid-key");
+        if (!Files.exists(datagridKey)) {
             actionReport.setActionExitCode(ActionReport.ExitCode.WARNING);
             actionReport.appendMessage("Could not find datagrid-key in domain config directory. Please ensure" +
                     " that you generate one before restarting the domain.");

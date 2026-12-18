@@ -49,6 +49,8 @@ import static org.glassfish.api.admin.RestEndpoint.OpType.POST;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
@@ -143,7 +145,7 @@ public class ExportSyncBundle implements AdminCommand {
     private SyncRequest syncRequest = new SyncRequest();
 
     private ActionReport report;
-    private File syncBundleExport;
+    private Path syncBundleExport;
     private Logger logger;
     private Payload.Outbound payload;
     private Server instance;
@@ -189,28 +191,28 @@ public class ExportSyncBundle implements AdminCommand {
 
     private void pumpItOut(AdminCommandContext context) {
         String fileName = file_name != null && !file_name.isEmpty() ? file_name : getDefaultBundleName();
-        File localFile = new File(fileName.replace('\\', '/'));
+        Path localFile = Path.of(fileName.replace('\\', '/'));
 
-        File parent = localFile.getParentFile();
+        Path parent = localFile.getParent();
         if (parent == null) {
             parent = localFile;
         }
 
         Properties props = new Properties();
-        props.setProperty("file-xfer-root", parent.getPath().replace('\\', '/'));
-        URI parentURI = parent.toURI();
+        props.setProperty("file-xfer-root", parent.toString().replace('\\', '/'));
+        URI parentURI = parent.toUri();
         try {
             context.getOutboundPayload()
                    .attachFile(
                        "application/octet-stream",
-                       parentURI.relativize(localFile.toURI()), "sync-bundle",
+                       parentURI.relativize(localFile.toUri()), "sync-bundle",
                        props, syncBundleExport);
         } catch (IOException ex) {
             setError(Strings.get("export.sync.bundle.retrieveFailed", ex.getLocalizedMessage()));
             if (logger.isLoggable(FINER)) {
-                logger.log(FINER, "fileURI: {0}", parentURI.relativize(localFile.toURI()));
-                logger.log(FINER, "file-xfer-root: {0}", parent.getPath().replace('\\', '/'));
-                logger.log(FINER, "file: {0}", syncBundleExport.getAbsolutePath());
+                logger.log(FINER, "fileURI: {0}", parentURI.relativize(localFile.toUri()));
+                logger.log(FINER, "file-xfer-root: {0}", parent.toString().replace('\\', '/'));
+                logger.log(FINER, "file: {0}", syncBundleExport.toAbsolutePath());
             }
         }
     }
@@ -230,25 +232,25 @@ public class ExportSyncBundle implements AdminCommand {
     private void write() {
         OutputStream out = null;
         try {
-            out = new BufferedOutputStream(Files.newOutputStream(syncBundleExport.toPath()));
+            out = new BufferedOutputStream(Files.newOutputStream(syncBundleExport));
             payload.writeTo(out);
         } catch (IOException ex) {
-            setError(Strings.get("export.sync.bundle.exportFailed", syncBundleExport.getAbsolutePath(), ex.getLocalizedMessage()));
+            setError(Strings.get("export.sync.bundle.exportFailed", syncBundleExport.toAbsolutePath(), ex.getLocalizedMessage()));
         } finally {
             if (out != null) {
                 try {
                     out.close();
                 } catch (IOException ex) {
-                    logger.warning(Strings.get("export.sync.bundle.closeStreamFailed", syncBundleExport.getAbsolutePath(), ex.getLocalizedMessage()));
+                    logger.warning(Strings.get("export.sync.bundle.closeStreamFailed", syncBundleExport.toAbsolutePath(), ex.getLocalizedMessage()));
                 }
             }
         }
 
         if (!isRetrieve) {
-            if (syncBundleExport.isFile()) {
-                report.setMessage(Strings.get("export.sync.bundle.success", syncBundleExport.getAbsolutePath()));
+            if (Files.isRegularFile(syncBundleExport)) {
+                report.setMessage(Strings.get("export.sync.bundle.success", syncBundleExport.toAbsolutePath()));
             } else {
-                setError(Strings.get("export.sync.bundle.fail", syncBundleExport.getAbsolutePath()));
+                setError(Strings.get("export.sync.bundle.fail", syncBundleExport.toAbsolutePath()));
             }
         }
     }
@@ -269,8 +271,8 @@ public class ExportSyncBundle implements AdminCommand {
         return !hasError();
     }
 
-    private File getDefaultBundle() {
-        return new File(new File(env.getInstanceRoot(), "sync"), getDefaultBundleName());
+    private Path getDefaultBundle() {
+        return env.getInstanceRoot().resolve("sync").resolve(getDefaultBundleName());
     }
 
     private String getDefaultBundleName() {
@@ -304,7 +306,7 @@ public class ExportSyncBundle implements AdminCommand {
     private boolean setSyncBundleExportFile() {
         if (isRetrieve) {
             try {
-                syncBundleExport = File.createTempFile("GlassFishSyncBundle", ".zip");
+                syncBundleExport = Files.createTempFile("GlassFishSyncBundle", ".zip");
                 FileUtils.deleteOnExit(syncBundleExport);
             } catch (Exception ex) {
                 syncBundleExport = null;
@@ -312,21 +314,24 @@ public class ExportSyncBundle implements AdminCommand {
                 return false;
             }
         } else {
-            File file = null;
+            Path file = null;
             if (file_name != null && !file_name.isEmpty()) {
-                file = new File(file_name);
-                if (file.isDirectory()) {
+                file = Path.of(file_name);
+                if (Files.isDirectory(file)) {
                     // Existing directory specified, <target>-sync-bundle.zip is created in specified directory.
-                    file = new File(file, getDefaultBundleName());
+                    file = file.resolve(getDefaultBundleName());
                 }
             } else {
                 // No operand specified, <target>-sync-bundle.zip is created in install-root/domains/domain_name/sync
                 file = getDefaultBundle();
             }
 
-            if (file.getParentFile() != null && !file.getParentFile().exists()) {
-                if (!file.getParentFile().mkdirs()) {
-                    setError(Strings.get("export.sync.bundle.createDirFailed", file.getParentFile().getPath()));
+            if (file.getParent() != null && !Files.exists(file.getParent())) {
+                try {
+                    Files.createDirectories(file.getParent());
+                }
+                catch (IOException e) {
+                    setError(Strings.get("export.sync.bundle.createDirFailed", file.getParent().toString()));
                     return false;
                 }
             }

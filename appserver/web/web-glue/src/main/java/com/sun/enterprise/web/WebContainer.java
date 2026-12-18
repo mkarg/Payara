@@ -378,9 +378,9 @@ public class WebContainer implements org.glassfish.api.container.Container, Post
 
             setJspFactory();
 
-            _appsWorkRoot = instance.getApplicationCompileJspPath().getAbsolutePath();
-            _modulesRoot = instance.getApplicationRepositoryPath();
-            appsStubRoot = instance.getApplicationStubPath().getAbsolutePath();
+            _appsWorkRoot = instance.getApplicationCompileJspPath().toAbsolutePath().toString();
+            _modulesRoot = instance.getApplicationRepositoryPath().toFile();
+            appsStubRoot = instance.getApplicationStubPath().toAbsolutePath().toString();
 
             // TODO: ParserUtils should become a @Service and it should initialize itself.
             // TODO: there should be only one EntityResolver for both DigesterFactory
@@ -443,8 +443,8 @@ public class WebContainer implements org.glassfish.api.container.Container, Post
             _embedded.setFileLoggerHandlerFactory(fileLoggerHandlerFactory);
             _embedded.setWebContainerFeatureFactory(webContainerFeatureFactory);
 
-            _embedded.setCatalinaHome(instance.getInstanceRoot().getAbsolutePath());
-            _embedded.setCatalinaBase(instance.getInstanceRoot().getAbsolutePath());
+            _embedded.setCatalinaHome(instance.getInstanceRoot().toAbsolutePath().toString());
+            _embedded.setCatalinaBase(instance.getInstanceRoot().toAbsolutePath().toString());
             _embedded.setUseNaming(false);
             if (_debug > 1) {
                 _embedded.setDebug(_debug);
@@ -1945,7 +1945,7 @@ public class WebContainer implements org.glassfish.api.container.Container, Post
      *
      * @return
      */
-    File getLibPath() {
+    java.nio.file.Path getLibPath() {
         return instance.getLibPath();
     }
 

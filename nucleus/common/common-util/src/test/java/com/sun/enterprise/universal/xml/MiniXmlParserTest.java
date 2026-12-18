@@ -42,7 +42,8 @@
 package com.sun.enterprise.universal.xml;
 
 import com.sun.enterprise.universal.xml.MiniXmlParser.JvmOption;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
@@ -66,54 +67,54 @@ import static org.junit.Assert.assertFalse;
  */
 @SuppressWarnings({"StaticNonFinalField"})
 public class MiniXmlParserTest {
-    private static File wrongOrder;
-    private static File rightOrder;
-    private static File noconfig;
-    private static File adminport;
-    private static File adminport2;
-    private static File noCloseRightOrder;
-    private static File noCloseWrongOrder;
-    private static File noDomainName;
-    private static File bigDomain;
-    private static File monitoringFalse;
-    private static File monitoringTrue;
-    private static File monitoringNone;
-    private static File clusters1;
-    private static File manysysprops;
+    private static Path wrongOrder;
+    private static Path rightOrder;
+    private static Path noconfig;
+    private static Path adminport;
+    private static Path adminport2;
+    private static Path noCloseRightOrder;
+    private static Path noCloseWrongOrder;
+    private static Path noDomainName;
+    private static Path bigDomain;
+    private static Path monitoringFalse;
+    private static Path monitoringTrue;
+    private static Path monitoringNone;
+    private static Path clusters1;
+    private static Path manysysprops;
 
     @BeforeClass
     public static void setUpClass() throws Exception {
         String wrongOrderString = MiniXmlParserTest.class.getClassLoader().getResource("wrongorder.xml").getPath();
-        wrongOrder = new File(wrongOrderString);
+        wrongOrder = Path.of(wrongOrderString);
 
-        if (!wrongOrder.exists() && wrongOrderString.indexOf("%20") >= 0)
+        if (!Files.exists(wrongOrder) && wrongOrderString.indexOf("%20") >= 0)
             throw new RuntimeException("You can not run unit tests if "
                     + "your workspace has a space in its path.");
 
-        rightOrder = new File(MiniXmlParserTest.class.getClassLoader().getResource("rightorder.xml").getPath());
-        noconfig = new File(MiniXmlParserTest.class.getClassLoader().getResource("noconfig.xml").getPath());
-        adminport = new File(MiniXmlParserTest.class.getClassLoader().getResource("adminport.xml").getPath());
-        adminport2 = new File(MiniXmlParserTest.class.getClassLoader().getResource("adminport2.xml").getPath());
-        noCloseRightOrder = new File(
+        rightOrder = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("rightorder.xml").getPath());
+        noconfig = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("noconfig.xml").getPath());
+        adminport = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("adminport.xml").getPath());
+        adminport2 = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("adminport2.xml").getPath());
+        noCloseRightOrder = Path.of(
                 MiniXmlParserTest.class.getClassLoader().getResource("rightordernoclosedomain.xml").getPath());
-        noCloseWrongOrder = new File(
+        noCloseWrongOrder = Path.of(
                 MiniXmlParserTest.class.getClassLoader().getResource("wrongordernoclosedomain.xml").getPath());
-        noDomainName = new File(MiniXmlParserTest.class.getClassLoader().getResource("nodomainname.xml").getPath());
-        bigDomain = new File(MiniXmlParserTest.class.getClassLoader().getResource("big.xml").getPath());
-        monitoringFalse = new File(
+        noDomainName = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("nodomainname.xml").getPath());
+        bigDomain = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("big.xml").getPath());
+        monitoringFalse = Path.of(
                 MiniXmlParserTest.class.getClassLoader().getResource("monitoringFalse.xml").getPath());
-        monitoringTrue = new File(MiniXmlParserTest.class.getClassLoader().getResource("monitoringTrue.xml").getPath());
-        monitoringNone = new File(MiniXmlParserTest.class.getClassLoader().getResource("monitoringNone.xml").getPath());
-        clusters1 = new File(MiniXmlParserTest.class.getClassLoader().getResource("clusters1.xml").getPath());
-        manysysprops = new File(MiniXmlParserTest.class.getClassLoader().getResource("manysysprops.xml").getPath());
-        assertTrue(wrongOrder.exists());
-        assertTrue(rightOrder.exists());
-        assertTrue(noconfig.exists());
-        assertTrue(noDomainName.exists());
-        assertTrue(clusters1.exists());
-        assertTrue(clusters1.length() > 100);
-        assertTrue(manysysprops.exists());
-        assertTrue(manysysprops.length() > 100);
+        monitoringTrue = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("monitoringTrue.xml").getPath());
+        monitoringNone = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("monitoringNone.xml").getPath());
+        clusters1 = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("clusters1.xml").getPath());
+        manysysprops = Path.of(MiniXmlParserTest.class.getClassLoader().getResource("manysysprops.xml").getPath());
+        assertTrue(Files.exists(wrongOrder));
+        assertTrue(Files.exists(rightOrder));
+        assertTrue(Files.exists(noconfig));
+        assertTrue(Files.exists(noDomainName));
+        assertTrue(Files.exists(clusters1));
+        assertTrue(Files.size(clusters1) > 100);
+        assertTrue(Files.exists(manysysprops));
+        assertTrue(Files.size(manysysprops) > 100);
 
     }
 
@@ -180,7 +181,7 @@ public class MiniXmlParserTest {
     public void nonexistentFile() throws MiniXmlParserException {
         
         try {
-            new MiniXmlParser(new File("."), "server");
+            new MiniXmlParser(Path.of("."), "server");
         }
         finally {
         }
@@ -370,7 +371,7 @@ public class MiniXmlParserTest {
     public void testOldSchema() throws MiniXmlParserException {
         
         final MiniXmlParser parser = new MiniXmlParser(
-                new File(getClass().getClassLoader().getResource("olddomain.xml").getPath()), "server");
+                Path.of(getClass().getClassLoader().getResource("olddomain.xml").getPath()), "server");
         List<HostAndPort> addrs = parser.getAdminAddresses();
         assertEquals(1, addrs.size());
 
@@ -380,7 +381,7 @@ public class MiniXmlParserTest {
     public void testNoNetworkConfig() throws MiniXmlParserException {
         
         final MiniXmlParser parser = new MiniXmlParser(
-                new File(getClass().getClassLoader().getResource("olddomain.xml").getPath()), "server");
+                Path.of(getClass().getClassLoader().getResource("olddomain.xml").getPath()), "server");
         assert (!parser.hasNetworkConfig());
 
     }
@@ -497,7 +498,7 @@ public class MiniXmlParserTest {
 
     @Test
     public void adminRealmDefaultsWhenAttributeAbsent() throws MiniXmlParserException {
-        File f = new File(getClass().getClassLoader()
+        Path f = Path.of(getClass().getClassLoader()
                 .getResource("adminrealmstripped.xml").getPath());
         MiniXmlParser instance = new MiniXmlParser(f, "server");
         assertEquals("admin-realm", instance.getAdminRealmName());

@@ -41,6 +41,7 @@
 
 package org.glassfish.internal.deployment;
 
+import java.nio.file.Path;
 import java.io.File;
 import java.io.IOException;
 import org.glassfish.api.deployment.DeploymentContext;
@@ -180,7 +181,7 @@ public interface ExtendedDeploymentContext extends DeploymentContext {
      *
      * @return location of the internal directory for the application
      */
-    File getAppInternalDir();
+    Path getAppInternalDir();
 
     /**
      * Returns the alternate deployment descriptor directory for the 
@@ -190,7 +191,7 @@ public interface ExtendedDeploymentContext extends DeploymentContext {
      * @return location of the alternate deployment descriptor directory for 
      *  the application
      */
-    File getAppAltDDDir();
+    Path getAppAltDDDir();
 
 
     /**
@@ -214,7 +215,7 @@ public interface ExtendedDeploymentContext extends DeploymentContext {
      * when the tenant was provisioned.
      * @return directory containing the expanded customization archive; null if none
      */
-    File getTenantDir();
+    Path getTenantDir();
 
     /**
      * Performs any clean-up of the deployment context after deployment has

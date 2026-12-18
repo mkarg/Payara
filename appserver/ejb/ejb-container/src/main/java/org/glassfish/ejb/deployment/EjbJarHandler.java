@@ -155,7 +155,7 @@ public class EjbJarHandler extends AbstractArchiveHandler {
             }
 
             cloader.addURL(context.getSource().getURI().toURL());
-            cloader.addURL(context.getScratchDir("ejb").toURI().toURL());
+            cloader.addURL(context.getScratchDir("ejb").toFile().toURI().toURL());
             
             // Add libraries referenced from manifest
             for (URL url : getManifestLibraries(context)) {

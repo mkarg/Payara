@@ -73,7 +73,7 @@ import org.jline.terminal.TerminalBuilder;
  */
 public class AsadminSecurityUtil {
 
-    private static final File DEFAULT_CLIENT_DIR;
+    private static final Path DEFAULT_CLIENT_DIR;
 
     private static AsadminSecurityUtil instance = null;
 
@@ -92,9 +92,9 @@ public class AsadminSecurityUtil {
 		String AS_GFCLIENT = System.getenv("AS_GFCLIENT");
 		logger.log(Level.FINER, "AS_GFCLIENT: {0}", AS_GFCLIENT);
 		if (AS_GFCLIENT != null) {
-    			DEFAULT_CLIENT_DIR = new File(AS_GFCLIENT);
+    			DEFAULT_CLIENT_DIR = Path.of(AS_GFCLIENT);
 		} else {
-    			DEFAULT_CLIENT_DIR = new File(System.getProperty("user.home"), ".gfclient");
+    			DEFAULT_CLIENT_DIR = Path.of(System.getProperty("user.home"), ".gfclient");
 		}
 		logger.log(Level.FINER, "Set .gfclient directory to: {0}", DEFAULT_CLIENT_DIR);
     }
@@ -147,12 +147,14 @@ public class AsadminSecurityUtil {
     /**
      * Get the default location for client related files
      */
-    public static File getDefaultClientDir() {
-        if (!DEFAULT_CLIENT_DIR.isDirectory()) {
-            if (DEFAULT_CLIENT_DIR.mkdirs() == false) {
+    public static Path getDefaultClientDir() {
+        if (!Files.isDirectory(DEFAULT_CLIENT_DIR)) {
+            try {
+                Files.createDirectories(DEFAULT_CLIENT_DIR);
+            } catch (IOException e) {
                 logger.log(Level.SEVERE, CULoggerInfo.errorCreatingDirectory,
                         DEFAULT_CLIENT_DIR);
-                // return the File anyway, the user of the file will report the failure
+                // return the path anyway, the user of the file will report the failure
             }
         }
         return DEFAULT_CLIENT_DIR;
@@ -274,15 +276,15 @@ public class AsadminSecurityUtil {
      * @throws IOException
      */
     protected void recreateDefaultTrustStore(char[] passwordToUse) throws IOException {
-        File trustStoreFile = new File(AsadminSecurityUtil.getDefaultClientDir(), "truststore");
-        logger.log(Level.INFO, String.format("Recreating default truststore file: %s", trustStoreFile.getPath()));
+        Path trustStoreFile = AsadminSecurityUtil.getDefaultClientDir().resolve("truststore");
+        logger.log(Level.INFO, String.format("Recreating default truststore file: %s", trustStoreFile));
         try {
-            Files.deleteIfExists(trustStoreFile.toPath());
+            Files.deleteIfExists(trustStoreFile);
             asadminTruststore = openTruststore(passwordToUse);
         } catch (IOException | KeyStoreException | NoSuchAlgorithmException | CertificateException e) {
             logger.log(Level.WARNING,
                     String.format("Error when processing truststore with path:%s and exception:%s",
-                            trustStoreFile.getPath(), e));
+                            trustStoreFile, e));
             throw new RuntimeException(e);
         }
     }

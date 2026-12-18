@@ -178,7 +178,7 @@ public class ChangeAdminPasswordCommand extends LocalDomainCommand {
         if (ok(domainDirParam) || ok(userArgDomainName)) {
             // If domaindir or domain arguments are provided,
             // do not attempt remote connection. Change password locally
-            String domainDir = (ok(domainDirParam)) ? domainDirParam : getDomainsDir().getPath();
+            String domainDir = (ok(domainDirParam)) ? domainDirParam : getDomainsDir().toString();
             String domainName = (ok(userArgDomainName)) ? userArgDomainName : getDomainName();
             return changeAdminPasswordLocally(domainDir, domainName);
 
@@ -196,7 +196,7 @@ public class ChangeAdminPasswordCommand extends LocalDomainCommand {
                     if (!isLocalHost(programOpts.getHost())) {
                         throw ce;
                     }
-                    return changeAdminPasswordLocally(getDomainsDir().getPath(), getDomainName());
+                    return changeAdminPasswordLocally(getDomainsDir().toString(), getDomainName());
 
                 } else {
                     throw ce;

@@ -45,6 +45,7 @@ import org.glassfish.api.deployment.*;
 import org.jvnet.hk2.annotations.Contract;
 
 import java.io.File;
+import java.nio.file.Path;
 
 /**
  * Service to deploy applications to the embedded server.
@@ -63,7 +64,7 @@ public interface EmbeddedDeployer {
      *
      * @return the deployed application directory.
      */
-    public File getApplicationsDir();
+    public Path getApplicationsDir();
 
     /**
      * Returns the location of the auto-deploy directory.
@@ -71,7 +72,7 @@ public interface EmbeddedDeployer {
      * @return the auto-deploy directory
      *
      */
-    public File getAutoDeployDir();
+    public Path getAutoDeployDir();
 
     /**
      * Enables or disables the auto-deployment feature

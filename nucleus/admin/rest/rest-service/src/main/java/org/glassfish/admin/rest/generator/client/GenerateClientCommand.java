@@ -137,7 +137,7 @@ public class GenerateClientCommand implements AdminCommand {
             for (ClientGenerator gen : generators) {
                 for (Map.Entry<String, URI> entry : gen.getArtifact().entrySet()) {
                     final URI artifact = entry.getValue();
-                    outboundPayload.attachFile("application/octet-stream", new URI(entry.getKey()), "files", props, new File(artifact));
+                    outboundPayload.attachFile("application/octet-stream", new URI(entry.getKey()), "files", props, java.nio.file.Path.of(artifact));
                 }
                 List<String> messages = gen.getMessages();
                 if (!messages.isEmpty()) {

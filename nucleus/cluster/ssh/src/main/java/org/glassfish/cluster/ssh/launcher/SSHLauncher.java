@@ -41,6 +41,7 @@
 
 package org.glassfish.cluster.ssh.launcher;
 
+import java.nio.file.Path;
 import com.sun.enterprise.config.serverbeans.Node;
 import com.sun.enterprise.config.serverbeans.SshAuth;
 import com.sun.enterprise.config.serverbeans.SshConnector;
@@ -927,9 +928,9 @@ public class SSHLauncher {
             }
         }
 
-        File exe = ProcessUtils.getExe(SSH_KEYGEN);
+        Path exe = ProcessUtils.getExe(SSH_KEYGEN);
         if (exe != null) {
-            return exe.getPath();
+            return exe.toString();
         }
 
         for (String s : paths) {

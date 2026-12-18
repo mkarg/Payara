@@ -76,6 +76,7 @@ import org.jvnet.hk2.annotations.Service;
 
 import static com.sun.enterprise.admin.servermgmt.domain.DomainConstants.MASTERPASSWORD_FILE;
 import static com.sun.enterprise.admin.servermgmt.domain.DomainConstants.MASTERPASSWORD_LOCATION_FILE;
+import java.nio.file.Path;
 
 
 /**
@@ -217,7 +218,7 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
                 throw new CommandException(Strings.get("internal.error",
                         "nodeDirChild was null.  The Base Class is supposed to "
                         + "guarantee that this won't happen"));
-            _node = nodeDirChild.getName();
+            _node = nodeDirChild.getFileName().toString();
             String nodeHost = getInstanceHostName(true);
             createNodeImplicit(_node, getProductRootPath(), nodeHost);
         } else {
@@ -236,7 +237,7 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
                 registerToDAS();
                 _rendezvousOccurred = true;
             } catch (CommandException ce) {
-                FileUtils.deleteFileNowOrLater(instanceDir);
+                FileUtils.deleteFileNowOrLater(instanceDir.toFile());
                 throw ce;
             }
         }
@@ -289,7 +290,7 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
             return;
         String[] registeredInstanceNamesOnThisNode = returnOutput.split("\r?\n");
         for (String registeredInstanceName : registeredInstanceNamesOnThisNode) {
-            File instanceListDir = new File(nodeDirChild, registeredInstanceName);
+            Path instanceListDir = nodeDirChild.resolve(registeredInstanceName);
             if (instanceName != null && registeredInstanceName.equalsIgnoreCase(instanceName)) {
                 if (instanceDir != null && instanceListDir.equals(instanceDir)){
                     throw new CommandException(
@@ -302,7 +303,7 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
     
     private int bootstrapSecureAdminFiles() throws CommandException {
         RemoteCLICommand rc = new RemoteCLICommand("_bootstrap-secure-admin", this.programOpts, this.env);
-        rc.setFileOutputDirectory(instanceDir);
+        rc.setFileOutputDirectory(instanceDir.toFile());
         return rc.execute(new String[] {"_bootstrap-secure-admin"});
     }
 
@@ -339,8 +340,8 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
             masterPassword = DEFAULT_MASTER_PASSWORD;
 
         if (saveMasterPassword) {
-            File mp = new File(new File(getServerDirs().getServerDir(), "config"), "keystore.p12");
-            if (mp.canRead()) {
+            Path mp = getServerDirs().getServerDir().resolve("config").resolve("keystore.p12");
+            if (Files.isReadable(mp)) {
                 if (verifyMasterPassword(masterPassword)) {
                     createMasterPasswordFile(masterPassword);
                 } else {
@@ -354,13 +355,13 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
     }
 
     @Override
-    protected File getMasterPasswordFile () {
-        File mp = new File(new File(getServerDirs().getServerDir(), "config"), "keystore.p12");
-        File mpLocationFile = new File(new File(getServerDirs().getServerDir(), "config"), MASTERPASSWORD_LOCATION_FILE);
-        if (mpLocationFile.canRead()) {
+    protected Path getMasterPasswordFile () {
+        Path mp = getServerDirs().getServerDir().resolve("config").resolve("keystore.p12");
+        Path mpLocationFile = getServerDirs().getServerDir().resolve("config").resolve(MASTERPASSWORD_LOCATION_FILE);
+        if (Files.isReadable(mpLocationFile)) {
             try {
-                String currentMpLocation = Files.readString(mpLocationFile.toPath(), StandardCharsets.UTF_8);
-                mp = new File(currentMpLocation);
+                String currentMpLocation = Files.readString(mpLocationFile, StandardCharsets.UTF_8);
+                mp = Path.of(currentMpLocation);
             } catch (IOException e) {
                 Logger.getAnonymousLogger().log(Level.SEVERE,
                     "Failed to read master-password-location file: ", e.getMessage());
@@ -377,24 +378,24 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
      * @throws CommandException
      */
     protected void createMasterPasswordFile(String masterPassword) throws CommandException {
-        File pwdFile = new File(this.getServerDirs().getAgentDir(), MASTERPASSWORD_FILE);
+        Path pwdFile = this.getServerDirs().getAgentDir().resolve(MASTERPASSWORD_FILE);
         if (mpLocation != null) {
-            File potentialFolder = new File(mpLocation);
-            if (potentialFolder.isDirectory()) {
-                mpLocation = new File(potentialFolder, MASTERPASSWORD_FILE).getAbsolutePath();
+            Path potentialFolder = Path.of(mpLocation);
+            if (Files.isDirectory(potentialFolder)) {
+                mpLocation = potentialFolder.resolve(MASTERPASSWORD_FILE).toAbsolutePath().toString();
             }
 
-            File mpLocationFile = new File(this.getServerDirs().getAgentDir(), MASTERPASSWORD_LOCATION_FILE);
+            Path mpLocationFile = this.getServerDirs().getAgentDir().resolve(MASTERPASSWORD_LOCATION_FILE);
             try {
-                Files.writeString(mpLocationFile.toPath(), mpLocation);
-                pwdFile = new File(mpLocation);
+                Files.writeString(mpLocationFile, mpLocation);
+                pwdFile = Path.of(mpLocation);
             } catch (IOException e) {
                 throw new CommandException(Strings.get("masterPasswordFileNotCreated", pwdFile), e);
             }
         }
 
         try {
-            PasswordAdapter p = new PasswordAdapter(pwdFile.getAbsolutePath(), MASTERPASSWORD_FILE.toCharArray());
+            PasswordAdapter p = new PasswordAdapter(pwdFile.toAbsolutePath().toString(), MASTERPASSWORD_FILE.toCharArray());
             p.setPasswordForAlias(MASTERPASSWORD_FILE, masterPassword.getBytes(StandardCharsets.UTF_8));
             FileProtectionUtility.chmod0600(pwdFile);
         } catch (Exception ex) {
@@ -586,20 +587,20 @@ public final class CreateLocalInstanceCommand extends CreateLocalInstanceFilesys
     }
 
     @Override
-    protected boolean mkdirs(File f) {
+    protected boolean mkdirs(Path f) {
         if (setDasDefaultsOnly) {
             return true;
         } else {
-            return f.mkdirs();
+            return super.mkdirs(f);
         }
     }
 
     @Override
-    protected boolean isDirectory(File f) {
+    protected boolean isDirectory(Path f) {
         if (setDasDefaultsOnly) {
             return true;
         } else {
-            return f.isDirectory();
+            return super.isDirectory(f);
         }
     }
 

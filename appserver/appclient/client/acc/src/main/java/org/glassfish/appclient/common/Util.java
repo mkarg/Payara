@@ -156,7 +156,7 @@ public class Util {
      public static File writeTextToTempFile(String content, String prefix, String suffix, boolean retainFile) throws IOException, FileNotFoundException {
         File result = File.createTempFile(prefix, suffix);
         if ( ! retainFile) {
-            FileUtils.deleteOnExit(result);
+            FileUtils.deleteOnExit(result.toPath());
         }
         try (BufferedWriter wtr = Files.newBufferedWriter(result.toPath())) {
             wtr.write(content);
@@ -238,7 +238,7 @@ public class Util {
         try {
             result = File.createTempFile(prefix, suffix);
             if ( ! retainFile) {
-                FileUtils.deleteOnExit(result);
+                FileUtils.deleteOnExit(result.toPath());
             }
             os = new BufferedOutputStream(Files.newOutputStream(result.toPath()));
             is = new BufferedInputStream(Files.newInputStream(inputFile.toPath()));

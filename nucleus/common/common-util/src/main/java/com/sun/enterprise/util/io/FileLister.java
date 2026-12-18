@@ -41,8 +41,14 @@
 
 package com.sun.enterprise.util.io;
 
-import java.io.*;
-import java.util.*;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  *
@@ -51,9 +57,9 @@ import java.util.*;
  */
 public abstract class FileLister {
 
-    FileLister(File root) {
+    FileLister(Path root) {
         mainRoot = root;
-        fileList = new ArrayList<File>();
+        fileList = new ArrayList<Path>();
     }
 
     public void keepEmptyDirectories() {
@@ -73,35 +79,40 @@ public abstract class FileLister {
         int len = 0;
 
         if (relativePath()) {
-            len = mainRoot.getPath().length() + 1;
+            len = mainRoot.toString().length() + 1;
         }
 
         for (int i = 0; i < files.length; i++) {
-            files[i] = (fileList.get(i)).getPath().substring(len).replace('\\', '/');
+            files[i] = fileList.get(i).toString().substring(len).replace('\\', '/');
         }
 
         Arrays.sort(files, String.CASE_INSENSITIVE_ORDER);
         return files;
     }
 
-    public void getFilesInternal(File root) {
-        File[] files = root.listFiles();
+    public void getFilesInternal(Path root) {
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(root)) {
+            files = stream.collect(Collectors.toList());
+        } catch (IOException e) {
+            return;
+        }
 
-        for (int i = 0; i < files.length; i++) {
-            if (files[i].isDirectory()) {
-                getFilesInternal(files[i]);
+        for (Path file : files) {
+            if (Files.isDirectory(file)) {
+                getFilesInternal(file);
             } else {
-                fileList.add(files[i]);	// actual file
+                fileList.add(file);	// actual file
             }
         }
         // add empty directory, if the option is turned on
-        if (files.length <= 0 && keepEmpty) {
+        if (files.isEmpty() && keepEmpty) {
             fileList.add(root);
         }
 
     }
 
-    private ArrayList<File> fileList = null;
-    private File mainRoot = null;
+    private ArrayList<Path> fileList = null;
+    private Path mainRoot = null;
     private boolean keepEmpty = false;
 }

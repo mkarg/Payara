@@ -84,7 +84,7 @@ public class ListLibrariesCommand implements AdminCommand {
         
         final ActionReport report = context.getActionReport();
 
-        File libDir = env.getLibPath();
+        File libDir = env.getLibPath().toFile();
 
         if (type.equals("ext")) {
             libDir = new File(libDir, "ext");

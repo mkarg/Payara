@@ -41,6 +41,8 @@
 
 package org.glassfish.javaee.core.deployment;
 
+import java.nio.file.Path;
+import java.nio.file.Files;
 import com.sun.enterprise.config.serverbeans.DasConfig;
 import com.sun.enterprise.config.serverbeans.Domain;
 import com.sun.enterprise.config.serverbeans.Module;
@@ -337,7 +339,7 @@ public class DolProvider implements ApplicationMetaDataProvider<Application>,
                     logger.log(Level.WARNING, "cannot.delete.temp.file", new Object[] {path});
                 }
                 File tmpDir = new File(path);
-                FileUtils.deleteOnExit(tmpDir);
+                FileUtils.deleteOnExit(tmpDir.toPath());
 
                 if (!tmpDir.exists() && !tmpDir.mkdirs()) {
                   throw new IOException("Unable to create directory " + tmpDir.getAbsolutePath());
@@ -407,17 +409,18 @@ public class DolProvider implements ApplicationMetaDataProvider<Application>,
         if (application != null) {
             ReadableArchive archive = archiveFactory.openArchive(
                 context.getSourceDir());
-            boolean isMkdirs = context.getScratchDir("xml").mkdirs();
-            if (isMkdirs) {
-                WritableArchive archive2 = archiveFactory.createArchive(
-                    context.getScratchDir("xml"));
-                descriptorArchivist.write(application, archive, archive2);
-
-                // copy the additional webservice elements etc
-                applicationArchivist.copyExtraElements(archive, archive2);
-            } else {
-                context.getLogger().log(Level.WARNING, "Error in creating directory " + context.getScratchDir("xml").getAbsolutePath());
+            Path scratchDir = context.getScratchDir("xml");
+            try {
+                Files.createDirectories(scratchDir);
+            } catch (IOException e) {
+                context.getLogger().log(Level.WARNING, "Error in creating directory " + scratchDir.toAbsolutePath());
             }
+            WritableArchive archive2 = archiveFactory.createArchive(
+                context.getScratchDir("xml").toFile());
+            descriptorArchivist.write(application, archive, archive2);
+
+            // copy the additional webservice elements etc
+            applicationArchivist.copyExtraElements(archive, archive2);
         }
     }
 

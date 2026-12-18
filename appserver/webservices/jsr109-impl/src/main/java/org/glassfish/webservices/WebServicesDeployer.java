@@ -193,12 +193,12 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
 
         // For modules this is domains/<domain-name>/generated/xml
         // Check with Hong about j2ee-modules
-        File wsdlDir = dc.getScratchDir("xml");
+        File wsdlDir = dc.getScratchDir("xml").toFile();
         mkDirs(wsdlDir);
 
         // For modules this is domains/<domain-name>/generated/xml
         // Check with Hong about j2ee-modules
-        File stubsDir = dc.getScratchDir("ejb");
+        File stubsDir = dc.getScratchDir("ejb").toFile();
         mkDirs(stubsDir);
 
         if (!DOLUtils.warType().equals(bundle.getModuleType()) && !DOLUtils.ejbType().equals(bundle.getModuleType())) {
@@ -582,7 +582,7 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
                 }
 
                 // Create the generated WSDL in the generated directory; for that create the directories first
-                File genXmlDir = dc.getScratchDir("xml");
+                File genXmlDir = dc.getScratchDir("xml").toFile();
 
                 String wsdlFileDir = next.getWsdlFileUri().substring(0, next.getWsdlFileUri().lastIndexOf('/'));
                 mkDirs(new File(genXmlDir, wsdlFileDir));
@@ -751,7 +751,7 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
                 return publishedFiles;
             }
 
-            File sourceDir = dc.getScratchDir("xml");
+            File sourceDir = dc.getScratchDir("xml").toFile();
 
             File parent;
             try {
@@ -813,7 +813,7 @@ public class WebServicesDeployer extends JavaEEDeployer<WebServicesContainer, We
 
         ReadableArchive archive = archiveFactory.openArchive(context.getSourceDir());
 
-        WritableArchive archive2 = archiveFactory.createArchive(context.getScratchDir("xml"));
+        WritableArchive archive2 = archiveFactory.createArchive(context.getScratchDir("xml").toFile());
 
         // copy the additional webservice elements etc
         archivist.copyExtraElements(archive, archive2);

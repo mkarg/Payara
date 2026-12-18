@@ -136,7 +136,7 @@ public class Util {
      public static File writeTextToTempFile(String content, String prefix, String suffix, boolean retainTempFiles) throws IOException, FileNotFoundException {
         File result = File.createTempFile(prefix, suffix);
         if ( ! retainTempFiles) {
-            FileUtils.deleteOnExit(result);
+            FileUtils.deleteOnExit(result.toPath());
         }
         try (BufferedWriter writer = Files.newBufferedWriter(result.toPath())) {
             writer.write(content);

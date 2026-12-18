@@ -71,7 +71,7 @@ import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.internal.api.Target;
 import org.jvnet.hk2.annotations.Service;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -323,10 +323,10 @@ public class CreateInstanceCommand implements AdminCommand {
             }
             
             for (Map<String, String> instanceMap : instanceList) {
-                File nodeDirFile = nodeDir != null ? new File(nodeDir) : defaultLocalNodeDirFile();
-                File instanceDir = new File(new File(nodeDirFile.toString(), theNode.getName()), instance);
+                Path nodeDirFile = nodeDir != null ? Path.of(nodeDir) : defaultLocalNodeDirFile();
+                Path instanceDir = nodeDirFile.resolve(theNode.getName()).resolve(instance);
                 String instanceName = instanceMap.get("name");
-                File instanceListDir = new File(new File(nodeDirFile.toString(), theNode.getName()), instance);
+                Path instanceListDir = nodeDirFile.resolve(theNode.getName()).resolve(instance);
                 
                 if (instance.equalsIgnoreCase(instanceName) && instanceDir.equals(instanceListDir)) {
                     String msg = Strings.get("Instance.duplicateInstanceDir", instance, instanceName);
@@ -345,7 +345,7 @@ public class CreateInstanceCommand implements AdminCommand {
      * @return File for the local file system location of the instance directory
      * @throws IOException
      */
-    private File getLocalInstanceDir() throws IOException {
+    private Path getLocalInstanceDir() throws IOException {
         /*
          * Pass the node directory parent and the node directory name explicitly or else InstanceDirs will not work as we want
          * if there are multiple nodes registered on this node.
@@ -353,20 +353,20 @@ public class CreateInstanceCommand implements AdminCommand {
          * If the configuration recorded an explicit directory for the node, then use it. Otherwise, use the default node
          * directory of ${installDir}/glassfish/nodes/${nodeName}.
          */
-        File nodeDirFile = nodeDir != null ? new File(nodeDir) : defaultLocalNodeDirFile();
+        Path nodeDirFile = nodeDir != null ? Path.of(nodeDir) : defaultLocalNodeDirFile();
         
         return new InstanceDirs(nodeDirFile.toString(), theNode.getName(), instance).getInstanceDir();
     }
 
-    private File defaultLocalNodeDirFile() {
+    private Path defaultLocalNodeDirFile() {
         /*
          * The default "nodes" directory we want to use has been set in asenv.conf named as AS_DEF_NODES_PATH
          */
-        return new File(new ASenvPropertyReader().getProps().get(AGENT_ROOT_PROPERTY));
+        return Path.of(new ASenvPropertyReader().getProps().get(AGENT_ROOT_PROPERTY));
 
     }
 
-    private File getDomainInstanceDir() {
+    private Path getDomainInstanceDir() {
         return env.getInstanceRoot();
     }
 

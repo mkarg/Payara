@@ -42,6 +42,7 @@
 package com.sun.enterprise.universal.io;
 
 import java.io.*;
+import java.nio.file.Path;
 import java.util.*;
 
 import com.sun.enterprise.util.StringUtils;
@@ -66,15 +67,18 @@ import com.sun.enterprise.universal.glassfish.GFLauncherUtils;
  */
 public class SmartFile {
 
+    private static final String PATH_SEPARATOR = System.getProperty("path.separator");
+
+
     /**
-     * Sanitize a File object -- remove all relative path portions, i.e. dots
+     * Sanitize a Path object -- remove all relative path portions, i.e. dots
      * e.g. "/xxx/yyy/././././../yyy"  --> /xxx/yyy on UNIX, perhaps C:/xxx/yyy on Windows
      * @param f The file to sanitize
-     * @return THe sanitized File
+     * @return The sanitized Path
      */
-    public static File sanitize(File f) {
+    public static Path sanitize(Path f) {
         SmartFile sf = new SmartFile(f);
-        return new File(sf.path);
+        return Path.of(sf.path);
     }
 
     /**
@@ -96,7 +100,7 @@ public class SmartFile {
 
     /**
      * Sanitize a "Classpath-like" list of Paths.
-     * @param pathsString A string of paths, each separated by File.pathSeparator
+     * @param pathsString A string of paths, each separated by PATH_SEPARATOR
      * @return The sanitized paths
      */
     public static String sanitizePaths(String pathsString) {
@@ -104,7 +108,7 @@ public class SmartFile {
             return pathsString;
 
         try {
-            String[] paths = pathsString.split(File.pathSeparator);
+            String[] paths = pathsString.split(PATH_SEPARATOR);
             StringBuilder sb = new StringBuilder();
             Set<String> pathsSet = new HashSet<String>();
             List<String> pathsList = new LinkedList<String>();
@@ -128,7 +132,7 @@ public class SmartFile {
                 if (firstElement)
                     firstElement = false;
                 else
-                    sb.append(File.pathSeparator);
+                    sb.append(PATH_SEPARATOR);
 
                 sb.append(path);
             }
@@ -139,11 +143,11 @@ public class SmartFile {
         }
     }
 
-    private SmartFile(File f) {
+    private SmartFile(Path f) {
         if (f == null)
             throw new NullPointerException();
 
-        convert(f.getAbsolutePath());
+        convert(f.toAbsolutePath().toString());
     }
 
     private SmartFile(String s) {
@@ -153,7 +157,7 @@ public class SmartFile {
         // note that "" is a valid filename
         // IT 7500 get rid of quotes!!!
         s = StringUtils.removeEnclosingQuotes(s);
-        convert(new File(s).getAbsolutePath());
+        convert(Path.of(s).toAbsolutePath().toString());
     }
 
     private void convert(String oldPath) {
@@ -168,16 +172,9 @@ public class SmartFile {
      * so we do it the EASY way here...
      */
     private void convertWindows(String oldPath) {
-        try {
-            path = new File(oldPath).getCanonicalPath();
-            if (!path.startsWith("\\")) // network address...
-                path = path.replace('\\', '/');
-        }
-        catch (IOException ex) {
-            // what to do?  This has never happened to me and I use File I/O
-            //** a lot **
-            path = oldPath.replace('\\', '/');
-        }
+        path = Path.of(oldPath).toAbsolutePath().normalize().toString();
+        if (!path.startsWith("\\")) // network address...
+            path = path.replace('\\', '/');
     }
 
     private void convertNix(String oldPath) {

@@ -248,7 +248,7 @@ public class WebModuleConfig {
             if (deploymentContext != null &&
                     deploymentContext.getScratchDir(
                         "jsp") != null) {
-                workDir = deploymentContext.getScratchDir("jsp").getPath();
+                workDir = deploymentContext.getScratchDir("jsp").toString();
             } else {
                 workDir = getWebDir(_baseDir);
             }

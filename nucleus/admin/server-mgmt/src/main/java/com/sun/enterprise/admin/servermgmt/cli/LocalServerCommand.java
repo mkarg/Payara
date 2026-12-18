@@ -81,6 +81,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyStore;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -217,7 +218,7 @@ public abstract class LocalServerCommand extends CLICommand {
         return serverDirs;
     }
 
-    protected final File getDomainXml() {
+    protected final Path getDomainXml() {
         if (serverDirs == null)
             throw new RuntimeException(Strings.get("NoServerDirs"));
 
@@ -232,11 +233,11 @@ public abstract class LocalServerCommand extends CLICommand {
      * master-password in domain folder
      */
     protected final String readFromMasterPasswordFile() {
-        File mpf = getMasterPasswordFile();
+        Path mpf = getMasterPasswordFile();
         if (mpf == null)
             return null; // no master password saved
         try {
-            PasswordAdapter pw = new PasswordAdapter(mpf.getAbsolutePath(), MASTERPASSWORD_FILE.toCharArray()); // fixed
+            PasswordAdapter pw = new PasswordAdapter(mpf.toAbsolutePath().toString(), MASTERPASSWORD_FILE.toCharArray()); // fixed
             // key
             return pw.getPasswordForAlias(MASTERPASSWORD_FILE);
         } catch (Exception e) {
@@ -255,10 +256,10 @@ public abstract class LocalServerCommand extends CLICommand {
         return loadAndVerifyKeystore(getKeyStoreFile(), mpv);
     }
 
-    protected boolean loadAndVerifyKeystore(File jks, String mpv) {
+    protected boolean loadAndVerifyKeystore(Path jks, String mpv) {
         try {
             // try to load the keystore with the provided keystore password
-            KeyStore.getInstance(jks, mpv.toCharArray());
+            KeyStore.getInstance(jks.toFile(), mpv.toCharArray());
             return true;
         } catch (Exception e) {
             if (logger.isLoggable(Level.FINER))
@@ -302,7 +303,7 @@ public abstract class LocalServerCommand extends CLICommand {
      * @param directoryKey the key for the directory
      * @return true if it's the DAS at this domain directory
      */
-    protected final boolean isThisServer(File ourDir, String directoryKey) {
+    protected final boolean isThisServer(Path ourDir, String directoryKey) {
         if (!ok(directoryKey))
             throw new NullPointerException();
 
@@ -317,7 +318,7 @@ public abstract class LocalServerCommand extends CLICommand {
             logger.log(Level.FINER, "Remote server has root directory {0}", theirDirPath);
 
             if (ok(theirDirPath)) {
-                File theirDir = getUniquePath(new File(theirDirPath));
+                Path theirDir = getUniquePath(Path.of(theirDirPath));
                 return theirDir.equals(ourDir);
             }
             return false;
@@ -445,12 +446,12 @@ public abstract class LocalServerCommand extends CLICommand {
     // todo move prevpid to ServerDirs ???
     protected final int getPrevPid() {
         try {
-            File prevPidFile = new File(getServerDirs().getPidFile().getPath() + ".prev");
+            Path prevPidFile = getServerDirs().getPidFile().resolveSibling(getServerDirs().getPidFile().getFileName().toString() + ".prev");
 
-            if (!prevPidFile.canRead())
+            if (!Files.isReadable(prevPidFile))
                 return -1;
 
-            String pids = FileUtils.readSmallFile(prevPidFile).trim();
+            String pids = FileUtils.readSmallFile(prevPidFile.toFile()).trim();
             return Integer.parseInt(pids);
         } catch (Exception ex) {
             return -1;
@@ -478,10 +479,10 @@ public abstract class LocalServerCommand extends CLICommand {
      * waiting for the server to die.
      */
     private boolean isRunningByCheckingForPidFile() {
-        File pf = getServerDirs().getPidFile();
+        Path pf = getServerDirs().getPidFile();
 
         if (pf != null) {
-            return pf.exists();
+            return Files.exists(pf);
         } else
             return isRunning(programOpts.getHost(), // remote case
                     programOpts.getPort());
@@ -550,42 +551,42 @@ public abstract class LocalServerCommand extends CLICommand {
      *
      * @return File of keystore (p12 or jks) in config directory, null if none is found
      */
-    protected File getKeyStoreFile() {
+    protected Path getKeyStoreFile() {
         if (serverDirs == null) {
             return null;
         }
 
-        File configDir = serverDirs.getConfigDir();
-        File mp = Stream.of(new File(configDir, DomainConstants.TRUSTSTORE_FILE),
-                        new File(configDir, DomainConstants.TRUSTSTORE_JKS_FILE))
-                .filter(f -> f.canRead())
+        Path configDir = serverDirs.getConfigDir();
+        Path mp = Stream.of(configDir.resolve(DomainConstants.TRUSTSTORE_FILE),
+                        configDir.resolve(DomainConstants.TRUSTSTORE_JKS_FILE))
+                .filter(f -> Files.isReadable(f))
                 .findFirst()
                 .orElse(null);
         return mp;
     }
 
-    protected File getMasterPasswordFile() {
+    protected Path getMasterPasswordFile() {
         if (serverDirs == null) {
             return null;
         }
 
-        File mp;
-        File mpLocation = new File(serverDirs.getConfigDir(), MASTERPASSWORD_LOCATION_FILE);
-        if (mpLocation.canRead()) {
+        Path mp;
+        Path mpLocation = serverDirs.getConfigDir().resolve(MASTERPASSWORD_LOCATION_FILE);
+        if (Files.isReadable(mpLocation)) {
             try {
-                String path = Files.readString(mpLocation.toPath(), StandardCharsets.UTF_8);
-                mp = new File(path);
+                String path = Files.readString(mpLocation, StandardCharsets.UTF_8);
+                mp = Path.of(path);
             }
             catch (IOException e) {
                 Logger.getAnonymousLogger().log(Level.WARNING,
                     "Failed to read master-password-location file due error: " + e);
-                mp = new File(serverDirs.getConfigDir(), MASTERPASSWORD_FILE);
+                mp = serverDirs.getConfigDir().resolve(MASTERPASSWORD_FILE);
             }
         } else {
-            mp = new File(serverDirs.getConfigDir(), MASTERPASSWORD_FILE);
+            mp = serverDirs.getConfigDir().resolve(MASTERPASSWORD_FILE);
         }
 
-        if (!mp.canRead())
+        if (!Files.isReadable(mp))
             return null;
 
         return mp;
@@ -612,9 +613,9 @@ public abstract class LocalServerCommand extends CLICommand {
         throw new CommandException(STRINGS.get("mp.giveup", times));
     }
 
-    private File getUniquePath(File f) {
+    private Path getUniquePath(Path f) {
         try {
-            f = f.getCanonicalFile();
+            f = f.toRealPath();
         } catch (IOException ioex) {
             f = SmartFile.sanitize(f);
         }
@@ -636,7 +637,7 @@ public abstract class LocalServerCommand extends CLICommand {
         // executing against a running server. This means we need to read directly from
         // the domain.xml.
         XMLEventReader xmlReader = XMLInputFactory.newInstance()
-                .createXMLEventReader(Files.newInputStream(getDomainXml().toPath()));
+                .createXMLEventReader(Files.newInputStream(getDomainXml()));
         while (xmlReader.hasNext()) {
             XMLEvent event = xmlReader.nextEvent();
 
@@ -682,7 +683,7 @@ public abstract class LocalServerCommand extends CLICommand {
         try {
             DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance();
             DocumentBuilder documentBuilder = documentBuilderFactory.newDocumentBuilder();
-            Document document = documentBuilder.parse(getDomainXml());
+            Document document = documentBuilder.parse(getDomainXml().toFile());
             NodeList jvmOptionsNodes = document.getElementsByTagName("jvm-options");
 
             for (int i = 0; i < jvmOptionsNodes.getLength(); i++) {

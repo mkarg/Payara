@@ -124,7 +124,7 @@ public class StandaloneAppClientDeployerHelper extends AppClientDeployerHelper {
 
     @Override
     public File rootForSignedFilesInApp() {
-        return new File(dc().getScratchDir("xml"), "signed/");
+        return new File(dc().getScratchDir("xml").toFile(), "signed/");
     }
 
     @Override
@@ -203,7 +203,7 @@ public class StandaloneAppClientDeployerHelper extends AppClientDeployerHelper {
      */
     @Override
     public URI facadeServerURI(DeploymentContext dc) {
-        File genXMLDir = dc.getScratchDir("xml");
+        File genXMLDir = dc.getScratchDir("xml").toFile();
         return genXMLDir.toURI().resolve(facadeFileNameAndType(dc));
     }
 
@@ -251,7 +251,7 @@ public class StandaloneAppClientDeployerHelper extends AppClientDeployerHelper {
      */
     @Override
     public URI appClientServerURI(DeploymentContext dc) {
-        File genXMLDir = dc.getScratchDir("xml");
+        File genXMLDir = dc.getScratchDir("xml").toFile();
         return genXMLDir.toURI().resolve(appClientURIWithinApp(dc));
     }
 

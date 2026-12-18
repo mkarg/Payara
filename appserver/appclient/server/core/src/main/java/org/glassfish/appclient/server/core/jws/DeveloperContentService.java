@@ -100,7 +100,7 @@ public class DeveloperContentService implements PostConstruct {
     }
 
     private File domainConfigDir() {
-        return serverEnv.getConfigDirPath();
+        return serverEnv.getConfigDirPath().toFile();
     }
 
     /**

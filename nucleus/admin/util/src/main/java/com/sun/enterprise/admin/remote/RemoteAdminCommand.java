@@ -41,6 +41,9 @@
 
 package com.sun.enterprise.admin.remote;
 
+import java.nio.file.Paths;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.ByteArrayInputStream;
@@ -665,7 +668,7 @@ public class RemoteAdminCommand {
                  * fileOutputDir.
                  */
                 PayloadFilesManager downloadedFilesMgr =
-                    PayloadFilesManager.Perm.unconfined(fileOutputDir, null, logger,
+                    PayloadFilesManager.Perm.unconfined(fileOutputDir.toPath(), null, logger,
                         new PayloadFilesManager.ActionReportHandler() {
                             @Override
                             public void handleReport(InputStream reportStream)
@@ -1148,9 +1151,9 @@ public class RemoteAdminCommand {
             StringBuilder uriString,
             String optionName,
             String filename) throws IOException, CommandException {
-        File f = SmartFile.sanitize(new File(filename));
+        Path f = SmartFile.sanitize(Paths.get(filename));
         logger.log(Level.FINER, "FILE PARAM: {0} = {1}", new Object[]{optionName, f});
-        final boolean uploadThisFile = doUpload && ! f.isDirectory();
+        final boolean uploadThisFile = doUpload && ! Files.isDirectory(f);
         // attach the file to the payload - include the option name in the
         // relative URI to avoid possible conflicts with same-named files
         // in different directories
@@ -1158,7 +1161,7 @@ public class RemoteAdminCommand {
             logger.finer("Uploading file");
             try {
             outboundPayload.attachFile(FILE_PAYLOAD_MIME_TYPE,
-                URI.create(optionName + "/" + f.getName() + (f.isDirectory() ? "/" : "")),
+                URI.create(optionName + "/" + f.getFileName() + (Files.isDirectory(f) ? "/" : "")),
                 optionName,
                 null,
                 f,
@@ -1169,13 +1172,13 @@ public class RemoteAdminCommand {
                  * Convert this to a CommandException so it's better handled
                  * by the rest of the command running infrastructure.
                  */
-                throw new CommandException(STRINGS.get("UploadedFileNotFound", f.getAbsolutePath()));
+                throw new CommandException(STRINGS.get("UploadedFileNotFound", f.toAbsolutePath()));
             }
         }
         if (f != null) {
             // if we are about to upload it -- give just the name
             // o/w give the full path
-            String pathToPass = (uploadThisFile ? f.getName() : f.getPath());
+            String pathToPass = (uploadThisFile ? f.getFileName().toString() : f.toString());
             addStringOption(uriString, optionName, pathToPass);
         }
         return uriString;

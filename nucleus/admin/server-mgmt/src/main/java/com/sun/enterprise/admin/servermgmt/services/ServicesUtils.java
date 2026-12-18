@@ -47,6 +47,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.io.*;
 import java.util.*;
+import java.nio.file.Path;
 
 /**
  *
@@ -76,7 +77,7 @@ public class ServicesUtils {
         tr.replace(templatePath, targetPath);
     }
 
-    static void appendTextToFile(File to, String what) {
+    static void appendTextToFile(Path to, String what) {
 
         // todo - this should be a high-level utility
         if(what == null || to == null)
@@ -89,7 +90,7 @@ public class ServicesUtils {
 
         PrintWriter pw = null;
         try {
-            pw = new PrintWriter(Files.newOutputStream(to.toPath(), StandardOpenOption.CREATE, StandardOpenOption.APPEND));
+            pw = new PrintWriter(Files.newOutputStream(to, StandardOpenOption.CREATE, StandardOpenOption.APPEND));
             pw.println(SEP);
             pw.println(new Date());
 

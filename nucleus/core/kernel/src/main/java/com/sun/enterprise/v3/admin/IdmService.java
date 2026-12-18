@@ -51,6 +51,7 @@ import org.jvnet.hk2.annotations.Service;
 import org.glassfish.hk2.api.PostConstruct;
 
 import java.io.*;
+import java.nio.file.Path;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Properties;
@@ -117,12 +118,12 @@ public class IdmService implements PostConstruct, IdentityManagement {
     
     private boolean setFromMasterPasswordFile() {
         try {
-            File mp = env.getMasterPasswordFile();
-            if (!mp.isFile()) {
-                logger.fine("The JCEKS file: " + mp.getAbsolutePath() + " does not exist, master password was not saved on disk during domain creation");
+            Path mp = env.getMasterPasswordFile();
+            if (!Files.isRegularFile(mp)) {
+                logger.fine("The JCEKS file: " + mp.toAbsolutePath() + " does not exist, master password was not saved on disk during domain creation");
                 return false;
             }
-            final PasswordAliasStore masterPasswordAliasStore = JCEKSPasswordAliasStore.newInstance(mp.getAbsolutePath(), FIXED_KEY.toCharArray());
+            final PasswordAliasStore masterPasswordAliasStore = JCEKSPasswordAliasStore.newInstance(mp.toAbsolutePath().toString(), FIXED_KEY.toCharArray());
             char[] mpChars = masterPasswordAliasStore.get(FIXED_KEY);
             if (mpChars == null) {
                 return false;

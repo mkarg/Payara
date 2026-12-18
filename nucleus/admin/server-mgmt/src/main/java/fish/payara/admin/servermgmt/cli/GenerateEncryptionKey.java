@@ -58,7 +58,6 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.security.AlgorithmParameters;
@@ -68,6 +67,7 @@ import java.security.SecureRandom;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.InvalidParameterSpecException;
 import java.util.Random;
+import java.nio.file.Path;
 
 @Service(name = "generate-encryption-key")
 @PerLookup
@@ -102,15 +102,15 @@ public class GenerateEncryptionKey extends LocalDomainCommand {
     protected int executeCommand() throws CommandException {
         char[] masterPasswordChars = verifyMasterPassword();
 
-        File datagridKeyFile = new File(getServerDirs().getConfigDir(), DATAGRID_KEY_FILE);
-        if (!datagridKeyFile.exists()) {
+        Path datagridKeyFile = getServerDirs().getConfigDir().resolve(DATAGRID_KEY_FILE);
+        if (!Files.exists(datagridKeyFile)) {
             createDatagridEncryptionKeyFile(datagridKeyFile);
         }
 
         byte[] encodedKey = generateAndEncryptKey(masterPasswordChars);
 
         try {
-            Files.write(datagridKeyFile.toPath(), encodedKey);
+            Files.write(datagridKeyFile, encodedKey);
         } catch (IOException ioe) {
             throw new CommandException("Error writing encoded key to file", ioe);
         }
@@ -145,10 +145,10 @@ public class GenerateEncryptionKey extends LocalDomainCommand {
         return masterpassword.toCharArray();
     }
 
-    private void createDatagridEncryptionKeyFile(File datagridKeyFile) throws CommandException {
+    private void createDatagridEncryptionKeyFile(Path datagridKeyFile) throws CommandException {
         try {
             // Windows defaults to essentially "7" for current user, Admins, and System
-            Files.createFile(datagridKeyFile.toPath());
+            Files.createFile(datagridKeyFile);
             FileProtectionUtility.chmod0600(datagridKeyFile);
         } catch (IOException ioe) {
             throw new CommandException(ioe.getMessage(), ioe);

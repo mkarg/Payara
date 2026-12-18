@@ -62,6 +62,8 @@ import java.util.Properties;
 import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /** Represents the SMF Service.
  * Holds the tokens and their values that are consumed by the SMF templates. The recommended
@@ -301,15 +303,15 @@ public final class SMFService extends ServiceAdapter {
             throw new RuntimeException("Internal Error - System Property not set: "
                     + SystemPropertyConstants.INSTALL_ROOT_PROPERTY);
 
-        File rootDir = SmartFile.sanitize(new File(ir));
-        if (!rootDir.isDirectory())
+        Path rootDir = SmartFile.sanitize(Path.of(ir));
+        if (!Files.isDirectory(rootDir))
             throw new RuntimeException("Internal Error - Not a directory: " + rootDir);
 
-        File templatesDir = new File(rootDir, REL_PATH_TEMPLATES);
+        Path templatesDir = rootDir.resolve(REL_PATH_TEMPLATES);
         String filename = MANIFEST_FILE_TEMPL_SUFFIX;
 
-        File f = new File(templatesDir, filename);
-        return f.getPath();
+        Path f = templatesDir.resolve(filename);
+        return f.toString();
     }
 
     private static boolean ok(String s) {
@@ -513,17 +515,17 @@ public final class SMFService extends ServiceAdapter {
     // todo
     // todo
     public void writeReadmeFile(String msg) {
-        File f = new File(getServerDirs().getServerDir(), README);
+        Path f = getServerDirs().getServerDir().resolve(README);
         ServicesUtils.appendTextToFile(f, msg);
     }
 
     @Override
     public final String getLocationArgsStart() {
         if (isDomain())
-            return " --domaindir " + getServerDirs().getServerParentDir().getPath() + " ";
+            return " --domaindir " + getServerDirs().getServerParentDir().toString() + " ";
         else
-            return " --nodedir " + getServerDirs().getServerGrandParentDir().getPath()
-                    + " --node " + getServerDirs().getServerParentDir().getName() + " ";
+            return " --nodedir " + getServerDirs().getServerGrandParentDir().toString()
+                    + " --node " + getServerDirs().getServerParentDir().getFileName().toString() + " ";
     }
 
     @Override

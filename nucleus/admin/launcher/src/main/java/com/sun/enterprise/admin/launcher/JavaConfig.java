@@ -43,7 +43,7 @@ package com.sun.enterprise.admin.launcher;
 
 import com.sun.enterprise.universal.glassfish.GFLauncherUtils;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -71,25 +71,25 @@ class JavaConfig {
         return map.get("java-home");
     }
 
-    List<File> getEnvClasspath() {
+    List<Path> getEnvClasspath() {
         if(useEnvClasspath()) {
             String s = System.getenv("CLASSPATH");
             s = stripQuotes(s);
             return GFLauncherUtils.stringToFiles(s);
         }
         else {
-            return new ArrayList<File>();
+            return new ArrayList<Path>();
         }
     }
 
-    List<File> getPrefixClasspath() {
+    List<Path> getPrefixClasspath() {
         String cp = map.get("classpath-prefix");
 
         if(GFLauncherUtils.ok(cp)) {
             return GFLauncherUtils.stringToFiles(cp);
         }
         else {
-            return new ArrayList<File>();
+            return new ArrayList<Path>();
         }
     }
 
@@ -103,14 +103,14 @@ class JavaConfig {
     }
 
 
-    List<File> getSuffixClasspath() {
+    List<Path> getSuffixClasspath() {
         String cp = map.get("classpath-suffix");
 
         if(GFLauncherUtils.ok(cp)) {
             return GFLauncherUtils.stringToFiles(cp);
         }
         else {
-            return new ArrayList<File>();
+            return new ArrayList<Path>();
         }
     }
 
@@ -123,14 +123,14 @@ class JavaConfig {
         return s;
     }
 
-    List<File> getSystemClasspath() {
+    List<Path> getSystemClasspath() {
         String cp = map.get("system-classpath");
 
         if(GFLauncherUtils.ok(cp)) {
             return GFLauncherUtils.stringToFiles(cp);
         }
         else {
-            return new ArrayList<File>();
+            return new ArrayList<Path>();
         }
     }
 

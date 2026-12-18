@@ -149,7 +149,7 @@ public abstract class DBControl {
         String tempFileName = "";
         try {
             final File fTemp = File.createTempFile("foo", null);
-            FileUtils.deleteOnExit(fTemp);
+            FileUtils.deleteOnExit(fTemp.toPath());
             tempFileName = fTemp.toString();
         } catch (IOException ioe) {
             final StringManager localManager = StringManager.getManager(this.getClass());

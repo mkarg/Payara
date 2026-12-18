@@ -50,7 +50,7 @@ import static java.lang.Character.isWhitespace;
 import static java.nio.charset.Charset.defaultCharset;
 
 import java.io.BufferedReader;
-import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Serial;
@@ -122,7 +122,7 @@ public final class FileRealmStorageManager {
     // Contains cache of keyfile data
     private final HashMap<String, User> userTable = new HashMap<String, User>(); // username => FileRealmUser
     private final HashMap<String, Integer> groupSizeMap = new HashMap<String, Integer>(); // maps of groups with value cardinality of group
-    private File keyfile;
+    private Path keyfile;
 
     /**
      * Constructor.
@@ -142,11 +142,15 @@ public final class FileRealmStorageManager {
      * @exception IOException If the configuration parameters identify a corrupt keyfile
      */
     public FileRealmStorageManager(String keyfileName) throws IOException {
-        keyfile = new File(keyfileName);
+        keyfile = Path.of(keyfileName);
 
         // If not existent, try to create
-        if (!keyfile.exists() && !keyfile.createNewFile()) {
-            throw new IOException(sm.getString("filerealm.badwrite", keyfileName));
+        if (!Files.exists(keyfile)) {
+            try {
+                Files.createFile(keyfile);
+            } catch (IOException e) {
+                throw new IOException(sm.getString("filerealm.badwrite", keyfileName), e);
+            }
         }
 
         loadKeyFile();
@@ -369,7 +373,7 @@ public final class FileRealmStorageManager {
      */
     public void persist() throws IOException {
         synchronized (FileRealmStorageManager.class) {
-            try (OutputStream out = Files.newOutputStream(keyfile.toPath())) {
+            try (OutputStream out = Files.newOutputStream(keyfile)) {
 
                 for (Entry<String, User> userEntry : userTable.entrySet()) {
                     out.write(encodeUser(userEntry.getKey(), userEntry.getValue(), userEntry.getValue().getAlgo()).getBytes(StandardCharsets.UTF_8));
@@ -556,7 +560,7 @@ public final class FileRealmStorageManager {
      *
      */
     private void loadKeyFile() throws IOException {
-        try (BufferedReader input = Files.newBufferedReader(keyfile.toPath())) {
+        try (BufferedReader input = Files.newBufferedReader(keyfile)) {
             while (input.ready()) {
                 String line = input.readLine();
                 

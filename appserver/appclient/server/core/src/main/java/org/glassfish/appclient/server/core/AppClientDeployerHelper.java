@@ -364,7 +364,7 @@ public abstract class AppClientDeployerHelper {
         ReadableArchive source = new FileArchive();
         source.open(dc().getSource().getParentArchive().getURI().resolve(expandedDirURI(candidateSubmoduleURI)));
         OutputJarArchive target = new OutputJarArchive();
-        target.create(dc().getScratchDir("xml").toURI().resolve(candidateSubmoduleURI));
+        target.create(dc().getScratchDir("xml").toFile().toURI().resolve(candidateSubmoduleURI));
         /*
          * Copy the manifest explicitly because the ReadableArchive
          * entries() method omits it.

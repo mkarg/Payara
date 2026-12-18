@@ -41,7 +41,8 @@
 package com.sun.enterprise.universal.process;
 
 import com.sun.enterprise.util.SystemPropertyConstants;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 /**
@@ -52,8 +53,8 @@ import java.util.*;
 public final class LocalAdminCommand {
 
     public LocalAdminCommand(String command, String... args) {
-        asadmin = new File(SystemPropertyConstants.getAsAdminScriptLocation());
-        cmds.add(asadmin.getAbsolutePath());
+        asadmin = Path.of(SystemPropertyConstants.getAsAdminScriptLocation());
+        cmds.add(asadmin.toAbsolutePath().toString());
         cmds.add(command);
 
         if (args != null && args.length > 0)
@@ -65,7 +66,7 @@ public final class LocalAdminCommand {
     }
 
     public int execute() throws ProcessManagerException {
-        if (!asadmin.canExecute())
+        if (!Files.isExecutable(asadmin))
             throw new ProcessManagerException("asadmin is not executable!");
 
         pm = new ProcessManager(cmds);
@@ -78,7 +79,7 @@ public final class LocalAdminCommand {
         return pm;
     }
 
-    private final File asadmin;
+    private final Path asadmin;
     private final List<String> cmds = new ArrayList<String>();
     private ProcessManager pm;
     private boolean waitForReaderThreads = true;

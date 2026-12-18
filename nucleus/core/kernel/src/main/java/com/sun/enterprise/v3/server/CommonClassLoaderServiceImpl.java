@@ -47,6 +47,8 @@ import com.sun.enterprise.util.SystemPropertyConstants;
 import java.io.File;
 import java.io.FilenameFilter;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
@@ -115,8 +117,8 @@ public class CommonClassLoaderServiceImpl implements PostConstruct {
     }
 
     private void createCommonClassLoader() {
-        List<File> cpElements = new ArrayList<>();
-        File domainDir = env.getInstanceRoot();
+        List<Path> cpElements = new ArrayList<>();
+        Path domainDir = env.getInstanceRoot();
         // I am forced to use System.getProperty, as there is no API that makes
         // the installRoot available. Sad, but true. Check dev forum on this.
         final String installRoot = System.getProperty(
@@ -125,11 +127,17 @@ public class CommonClassLoaderServiceImpl implements PostConstruct {
         // See https://glassfish.dev.java.net/issues/show_bug.cgi?id=5872
         // In case of embedded GF, we may not have an installRoot.
         if (installRoot!=null) {
-            File installDir = new File(installRoot);
-            File installLibPath = new File(installDir, "lib");
-            if (installLibPath.isDirectory()) {
-                Collections.addAll(cpElements,
-                        installLibPath.listFiles(new CompiletimeJarFileFilter()));
+            Path installDir = Path.of(installRoot);
+            Path installLibPath = installDir.resolve("lib");
+            if (Files.isDirectory(installLibPath)) {
+                CompiletimeJarFileFilter filter = new CompiletimeJarFileFilter();
+                try (java.util.stream.Stream<Path> entries = Files.list(installLibPath)) {
+                    entries.filter(p -> filter.accept(p.getParent().toFile(), p.getFileName().toString()))
+                            .forEach(cpElements::add);
+                }
+                catch (IOException e) {
+                    logger.log(Level.WARNING, "Failed to list {0}", installLibPath);
+                }
             }
         } else {
             logger.logp(Level.WARNING, "CommonClassLoaderServiceImpl",
@@ -137,25 +145,31 @@ public class CommonClassLoaderServiceImpl implements PostConstruct {
                     KernelLoggerInfo.systemPropertyNull,
                     SystemPropertyConstants.INSTALL_ROOT_PROPERTY);
         }
-        File domainClassesDir = new File(domainDir, "lib/classes/"); // NOI18N
-        if (domainClassesDir.exists()) {
+        Path domainClassesDir = domainDir.resolve("lib/classes"); // NOI18N
+        if (Files.exists(domainClassesDir)) {
             cpElements.add(domainClassesDir);
         }
-        final File domainLib = new File(domainDir, "lib/"); // NOI18N
-        if (domainLib.isDirectory()) {
-            Collections.addAll(cpElements,
-                    domainLib.listFiles(new JarFileFilter()));
+        final Path domainLib = domainDir.resolve("lib"); // NOI18N
+        if (Files.isDirectory(domainLib)) {
+            JarFileFilter filter = new JarFileFilter();
+            try (java.util.stream.Stream<Path> entries = Files.list(domainLib)) {
+                entries.filter(p -> filter.accept(p.getParent().toFile(), p.getFileName().toString()))
+                        .forEach(cpElements::add);
+            }
+            catch (IOException e) {
+                logger.log(Level.WARNING, "Failed to list {0}", domainLib);
+            }
         }
         cpElements.addAll(findH2Client());
         List<URL> urls = new ArrayList<>();
         StringBuilder cp = new StringBuilder();
-        for (File f : cpElements) {
+        for (Path f : cpElements) {
             try {
-                urls.add(f.toURI().toURL());
+                urls.add(f.toUri().toURL());
                 if (cp.length() > 0) {
                     cp.append(File.pathSeparator);
                 }
-                cp.append(f.getAbsolutePath());
+                cp.append(f.toAbsolutePath().toString());
             } catch (MalformedURLException e) {
                 logger.log(Level.WARNING, KernelLoggerInfo.invalidClassPathEntry,
                         new Object[] {f, e});
@@ -185,7 +199,7 @@ public class CommonClassLoaderServiceImpl implements PostConstruct {
         return commonClassPath;
     }
 
-    private List<File> findH2Client() {
+    private List<Path> findH2Client() {
         final String H2_HOME_PROP = "AS_H2_INSTALL";
         StartupContext startupContext = env.getStartupContext();
         Properties arguments = null;
@@ -200,20 +214,29 @@ public class CommonClassLoaderServiceImpl implements PostConstruct {
             h2Home = arguments.getProperty(H2_HOME_PROP, System.getProperty(H2_HOME_PROP));
         }
 
-        File h2Lib = null;
+        Path h2Lib = null;
         if (h2Home != null) {
-            h2Lib = new File(h2Home, "bin");
+            h2Lib = Path.of(h2Home).resolve("bin");
         } else if(env.isMicro() && arguments != null) {
             h2Home = arguments.getProperty(INSTALL_ROOT_PROPERTY, System.getProperty(INSTALL_ROOT_PROPERTY));
-            h2Lib = new File(h2Home, "runtime");
+            h2Lib = Path.of(h2Home).resolve("runtime");
         }
 
-        if (h2Lib==null || !h2Lib.exists()) {
+        if (h2Lib==null || !Files.exists(h2Lib)) {
             logger.info(KernelLoggerInfo.cantFindH2);
             return Collections.emptyList();
         }
 
-        return Arrays.asList(h2Lib.listFiles((dir, name) -> name.startsWith("h2") && name.endsWith(".jar")));
+        try (java.util.stream.Stream<Path> entries = Files.list(h2Lib)) {
+            return entries.filter(p -> {
+                String name = p.getFileName().toString();
+                return name.startsWith("h2") && name.endsWith(".jar");
+            }).collect(java.util.stream.Collectors.toList());
+        }
+        catch (IOException e) {
+            logger.info(KernelLoggerInfo.cantFindH2);
+            return Collections.emptyList();
+        }
     }
 
     private static class JarFileFilter implements FilenameFilter {

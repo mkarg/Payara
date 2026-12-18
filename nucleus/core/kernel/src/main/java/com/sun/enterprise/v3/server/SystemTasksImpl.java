@@ -49,6 +49,7 @@ import com.sun.enterprise.config.serverbeans.Server;
 import com.sun.enterprise.config.serverbeans.SystemProperty;
 import com.sun.enterprise.util.io.FileUtils;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 
@@ -117,14 +118,14 @@ public class SystemTasksImpl implements SystemTasks, PostConstruct {
 
     @Override
     public void writePidFile() {
-        File pidFile = null;
+        Path pidFile = null;
 
         try {
-            pidFile = SmartFile.sanitize(getPidFile());
-            File pidFileCopy = new File(pidFile.getPath() + ".prev");
+            pidFile = SmartFile.sanitize(getPidFile().toPath());
+            Path pidFileCopy = pidFile.resolveSibling(pidFile.getFileName().toString() + ".prev");
             String pidString = getPidString();
-            FileUtils.writeStringToFile(pidString, pidFile);
-            FileUtils.writeStringToFile(pidString, pidFileCopy);
+            FileUtils.writeStringToFile(pidString, pidFile.toFile());
+            FileUtils.writeStringToFile(pidString, pidFileCopy.toFile());
         } catch (PidException pe) {
             _logger.warning(pe.getMessage());
         } catch (Exception e) {

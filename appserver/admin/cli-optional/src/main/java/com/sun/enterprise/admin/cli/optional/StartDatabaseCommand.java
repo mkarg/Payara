@@ -152,10 +152,10 @@ public final class StartDatabaseCommand extends DatabaseCommand {
             return currentDir;
         }
         // The default dbhome is <AS_INSTALL>/databases
-        final File installPath = GFLauncherUtils.getInstallDir();
+        final java.nio.file.Path installPath = GFLauncherUtils.getInstallDir();
 
         if (installPath != null) {
-            final File dbDir = new File(installPath, DATABASE_DIR_NAME);
+            final java.io.File dbDir = installPath.resolve(DATABASE_DIR_NAME).toFile();
             if (!dbDir.isDirectory() && !dbDir.mkdir()) {
                 logger.warning(strings.get("CantCreateDatabaseDir", dbDir));
             }

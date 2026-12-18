@@ -41,7 +41,6 @@
 package com.sun.enterprise.admin.cli.remote;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.PrintWriter;
 import java.io.IOException;
 
@@ -50,6 +49,8 @@ import java.net.URISyntaxException;
 import java.net.HttpCookie;
 import java.net.URI;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.List;
 
 /* 
@@ -64,7 +65,7 @@ import java.util.List;
 public class ClientCookieStore implements CookieStore {
 
     private final CookieStore cookieStore;
-    private File cookieStoreFile;
+    private Path cookieStoreFile;
     private static final int CACHE_WRITE_DELTA = 60 * 60 * 1000;  // 60 minutes
     private static final String COOKIE_URI = "http://CLI_Session/";
     private static final String CACHE_COMMENT = 
@@ -75,7 +76,7 @@ public class ClientCookieStore implements CookieStore {
     protected URI uri = null;
 
 
-    public ClientCookieStore(CookieStore cookieStore, File file) {
+    public ClientCookieStore(CookieStore cookieStore, Path file) {
         this.cookieStore = cookieStore;
         this.cookieStoreFile = file;
     }
@@ -134,11 +135,11 @@ public class ClientCookieStore implements CookieStore {
 
         this.removeAll();
 
-        if (!cookieStoreFile.exists()) {
+        if (!Files.exists(cookieStoreFile)) {
             throw new IOException("File does not exist: " + cookieStoreFile.toString());
         }
 
-        try (BufferedReader in = Files.newBufferedReader(cookieStoreFile.toPath())) {
+        try (BufferedReader in = Files.newBufferedReader(cookieStoreFile)) {
             String str;
             while ((str = in.readLine()) != null) {
 
@@ -164,11 +165,11 @@ public class ClientCookieStore implements CookieStore {
         PrintWriter out = null;
 
         // Create the directory if it doesn't exist.
-        if (!cookieStoreFile.getParentFile().exists() && !cookieStoreFile.getParentFile().mkdirs()) {
-            throw new IOException("Unable to create directory: " + cookieStoreFile.toString());
+        if (!Files.exists(cookieStoreFile.getParent())) {
+            Files.createDirectories(cookieStoreFile.getParent());
         }
 
-        out = new PrintWriter(Files.newBufferedWriter(cookieStoreFile.toPath()));
+        out = new PrintWriter(Files.newBufferedWriter(cookieStoreFile));
 
         // Write comment at top of cache file.
         out.println(CACHE_COMMENT);
@@ -219,13 +220,26 @@ public class ClientCookieStore implements CookieStore {
      * what's in the file and the file is less than CACHE_WRITE_DELTA old.
      */
     public boolean touchStore() {
-        if (cookieStoreFile.lastModified() + CACHE_WRITE_DELTA >
+        long lastModified = 0;
+        try {
+            lastModified = Files.getLastModifiedTime(cookieStoreFile).toMillis();
+        }
+        catch (IOException e) {
+            // fall through -- treated as never modified
+        }
+        if (lastModified + CACHE_WRITE_DELTA >
                 System.currentTimeMillis()) {
             // The cache is less than CACHE_WRITE_DELTA so we
             // won't update the mod time on the file.
             return false;
         }
 
-        return (cookieStoreFile.setLastModified(System.currentTimeMillis()));
+        try {
+            Files.setLastModifiedTime(cookieStoreFile, FileTime.fromMillis(System.currentTimeMillis()));
+            return true;
+        }
+        catch (IOException e) {
+            return false;
+        }
     }
 }

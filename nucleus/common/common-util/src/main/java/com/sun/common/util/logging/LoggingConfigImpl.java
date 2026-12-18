@@ -45,7 +45,6 @@ package com.sun.common.util.logging;
 import com.sun.enterprise.util.PropertyPlaceholderHelper;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -55,11 +54,14 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import jakarta.inject.Inject;
@@ -104,18 +106,18 @@ public class LoggingConfigImpl implements LoggingConfig {
     private String target;
     private final Properties props = new Properties();
     private final String loggingPropertiesName;
-    private final File loggingConfigDir;
-    private final File defaultLogFile;
+    private final Path loggingConfigDir;
+    private final Path defaultLogFile;
 
     @Inject
     public LoggingConfigImpl(ServerEnvironmentImpl env) {
         this(env.getConfigDirPath(), env.getConfigDirPath());
     }
 
-    public LoggingConfigImpl(File defaultConfigDir, File configDir) {
+    public LoggingConfigImpl(Path defaultConfigDir, Path configDir) {
         loggingConfigDir = configDir;
         loggingPropertiesName = ServerEnvironmentImpl.kLoggingPropertiesFileName;
-        this.defaultLogFile = new File(defaultConfigDir,
+        this.defaultLogFile = defaultConfigDir.resolve(
                 ServerEnvironmentImpl.kDefaultLoggingPropertiesFileName);
     }
 
@@ -129,44 +131,46 @@ public class LoggingConfigImpl implements LoggingConfig {
      */
     private void loadLoggingProperties() throws IOException {
         props.clear();
-        File file = getLoggingPropertiesFile();
+        Path file = getLoggingPropertiesFile();
         try (InputStream fis = new BufferedInputStream(getInputStream(file))) {
             props.load(fis);
         }
     }
 
-    private InputStream getInputStream(File file) throws IOException {
+    private InputStream getInputStream(Path file) throws IOException {
         InputStream fileInputStream;
-        if (!file.exists()) {
+        if (!Files.exists(file)) {
             fileInputStream = getDefaultLoggingPropertiesInputStream();
         } else {
-            fileInputStream = Files.newInputStream(file.toPath());
+            fileInputStream = Files.newInputStream(file);
         }
         return fileInputStream;
     }
 
-    private File getLoggingPropertiesFile() {
+    private Path getLoggingPropertiesFile() {
         if (target == null || target.isEmpty()) {
-            return new File(loggingConfigDir, loggingPropertiesName);
+            return loggingConfigDir.resolve(loggingPropertiesName);
         }
-        String pathForLoggingFile = loggingConfigDir.getAbsolutePath() + File.separator + target;
-        return new File(pathForLoggingFile, ServerEnvironmentImpl.kLoggingPropertiesFileName);
+        Path pathForLoggingFile = loggingConfigDir.resolve(target);
+        return pathForLoggingFile.resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName);
     }
 
     private InputStream getDefaultLoggingPropertiesInputStream() throws IOException {
-        return Files.newInputStream(defaultLogFile.toPath());
+        return Files.newInputStream(defaultLogFile);
     }
 
     private void closePropFile() throws IOException {
-        File file = getLoggingPropertiesFile();
-        File parentFile = file.getParentFile();
-        if (!parentFile.exists() && !parentFile.mkdirs()) {
+        Path file = getLoggingPropertiesFile();
+        Path parentFile = file.getParent();
+        try {
+            Files.createDirectories(parentFile);
+        } catch (IOException e) {
             throw new IOException();
         }
-        try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(file.toPath()))) {
+        try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(file))) {
             new SortedLoggingProperties(props).store(os, "GlassFish logging.properties list");
             os.flush();
-            fileMonitoring.fileModified(file);
+            fileMonitoring.fileModified(file.toFile()); // TODO: convert FileMonitoring SPI to Path
         }
     }
 
@@ -315,7 +319,7 @@ public class LoggingConfigImpl implements LoggingConfig {
         SimpleDateFormat sdf = new SimpleDateFormat(DATE_FORMAT_NOW);
         String currentTime = sdf.format(cal.getTime());
 
-        return sourceDir + File.separator + "log_" + currentTime + ".zip";
+        return sourceDir + "/log_" + currentTime + ".zip";
     }
 
     /*
@@ -333,7 +337,7 @@ public class LoggingConfigImpl implements LoggingConfig {
         SimpleDateFormat sdf = new SimpleDateFormat(DATE_FORMAT_NOW);
         String currentTime = sdf.format(cal.getTime());
 
-        return sourceDir + File.separator + fileName + "-" + currentTime + ".zip";
+        return sourceDir + "/" + fileName + "-" + currentTime + ".zip";
     }
 
     /*
@@ -353,8 +357,8 @@ public class LoggingConfigImpl implements LoggingConfig {
     private void add(String sourceDir, String zipFile) throws IOException {
         try (OutputStream fout = Files.newOutputStream(Path.of(zipFile));
              ZipOutputStream zout = new ZipOutputStream(fout)) {
-            File fileSource = new File(sourceDir);
-            addDirectory(zout, fileSource, fileSource.getAbsolutePath().length() + 1);
+            Path fileSource = Path.of(sourceDir);
+            addDirectory(zout, fileSource, fileSource.toAbsolutePath().toString().length() + 1);
         } catch (IOException ioe) {
             Logger.getAnonymousLogger().log(Level.SEVERE, "Error while creating zip file :", ioe);
             throw ioe;
@@ -380,34 +384,37 @@ public class LoggingConfigImpl implements LoggingConfig {
       * Helper method to creating zip.
       *
       * @param zout ZipOutputStream which points to zip file
-      * @param  fileSource File which needs to add under zip
+      * @param  fileSource directory which needs to add under zip
       *
       * @throws  IOException
       */
 
-    private void addDirectory(ZipOutputStream zout, File fileSource, int ignoreLength) throws IOException {
+    private void addDirectory(ZipOutputStream zout, Path fileSource, int ignoreLength) throws IOException {
         //get sub-folder/files list
-        File[] files = fileSource.listFiles();
-        if (files != null) {
-            for (File file : files) {
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(fileSource)) {
+            files = stream.collect(Collectors.toList());
+        }
+        {
+            for (Path file : files) {
                 //if the file is directory, call the function recursively
-                if (file.isDirectory()) {
+                if (Files.isDirectory(file)) {
                     addDirectory(zout, file, ignoreLength);
                     continue;
                 }
 
-                if (file.getAbsolutePath().contains(".zip")) {
+                if (file.toAbsolutePath().toString().contains(".zip")) {
                     continue;
                 }
                 /*
                  * we are here means, its file and not directory, so
                  * add it to the zip file
                  */
-                try (InputStream fin = Files.newInputStream(Path.of(file.getAbsolutePath()))) {
+                try (InputStream fin = Files.newInputStream(file)) {
 
                     zout.putNextEntry(new ZipEntry(ignoreLength > -1 ?
-                            file.getAbsolutePath().substring(ignoreLength) :
-                            file.getAbsolutePath()));
+                            file.toAbsolutePath().toString().substring(ignoreLength) :
+                            file.toAbsolutePath().toString()));
 
                     /*
                      * After creating entry in the zip file, actually

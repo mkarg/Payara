@@ -72,6 +72,11 @@ import org.glassfish.api.admin.CommandException;
 import org.glassfish.api.admin.CommandValidationException;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.UserInterruptException;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+import java.util.stream.Collectors;
+import java.util.List;
+import java.nio.file.Path;
 
 /**
  * A base class for local commands that manage a local server instance.
@@ -114,9 +119,9 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
     // subclasses decide whether it's optional, required, or not allowed
     //@Param(name = "instance_name", primary = true, optional = true)
     protected String instanceName;
-    protected File nodeDirRoot;         // the parent dir of all node(s)
-    protected File nodeDirChild;        // the specific node dir
-    protected File instanceDir;         // the specific instance dir
+    protected Path nodeDirRoot;         // the parent dir of all node(s)
+    protected Path nodeDirChild;        // the specific node dir
+    protected Path instanceDir;         // the specific instance dir
     protected String domainName;
     protected boolean isCreateInstanceFilesystem = false;
     private InstanceDirs instanceDirs;
@@ -139,8 +144,17 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
      * @param f the directory to create
      * @return true iff the directory was created
      */
-    protected boolean mkdirs(File f) {
-        return f.mkdirs();
+    protected boolean mkdirs(Path f) {
+        if (Files.exists(f)) {
+            return false;
+        }
+        try {
+            Files.createDirectories(f);
+        }
+        catch (IOException ioex) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -148,8 +162,8 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
      * if directory does not exist.
      * @param f directory to check
      */
-    protected boolean isDirectory(File f) {
-        return f.isDirectory();
+    protected boolean isDirectory(Path f) {
+        return Files.isDirectory(f);
     }
 
     /**
@@ -167,14 +181,14 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         else // node dir = <install-root>/nodes
             nodeDirRootPath = getNodeDirRootDefault();
 
-        nodeDirRoot = new File(nodeDirRootPath);
+        nodeDirRoot = Path.of(nodeDirRootPath);
         mkdirs(nodeDirRoot);
 
         if (ok(nodeDir)) {
             // Ensure later uses of nodeDir get an absolute path
             // See bug 15014. Don't use getCanonicalPath(). See bug
             // 15889
-            nodeDir = nodeDirRoot.getAbsolutePath();
+            nodeDir = nodeDirRoot.toAbsolutePath().toString();
         }
 
         if (!isDirectory(nodeDirRoot)) {
@@ -184,18 +198,18 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
 
         /* <node_dir>/<node> */
         if (node != null) {
-            nodeDirChild = new File(nodeDirRoot, node);
+            nodeDirChild = nodeDirRoot.resolve(node);
         } else {
             nodeDirChild = getTheOneAndOnlyNode(nodeDirRoot);
         }
 
         /* <node_dir>/<node>/<instance name> */
         if (getInstanceName() != null) {
-            instanceDir = new File(nodeDirChild, getInstanceName());
+            instanceDir = nodeDirChild.resolve(getInstanceName());
             mkdirs(instanceDir);
         } else {
             instanceDir = getTheOneAndOnlyInstance(nodeDirChild);
-            setInstanceName(instanceDir.getName());
+            setInstanceName(instanceDir.getFileName().toString());
         }
 
         if (!isDirectory(instanceDir)) {
@@ -228,7 +242,7 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
     /**
      * Set the programOpts based on the das.properties file.
      */
-    protected final void setDasDefaults(File propfile) throws CommandException {
+    protected final void setDasDefaults(Path propfile) throws CommandException {
         Properties dasprops = getDasProperties(propfile);
 
         // read properties and set them in programOpts
@@ -271,12 +285,12 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
      * Checks if programOpts values match das.properties file.
      */
     protected final void validateDasOptions(String hostOption, String portOption,
-            String isSecureOption, File propfile) throws CommandException {
+            String isSecureOption, Path propfile) throws CommandException {
         if (propfile != null) {
             Properties dasprops = getDasProperties(propfile);
             if (!dasprops.isEmpty()) {
                 String errorMsg = "";
-                String nodeName = nodeDirChild != null ? nodeDirChild.getName() : "";
+                String nodeName = nodeDirChild != null ? nodeDirChild.getFileName().toString() : "";
                 String hostProp = dasprops.getProperty("agent.das.host");
                 String portProp = dasprops.getProperty("agent.das.port");
                 String secureProp = dasprops.getProperty("agent.das.isSecure");
@@ -337,16 +351,16 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         return false;
     }
 
-    protected final Properties getDasProperties(File propfile) throws CommandException {
+    protected final Properties getDasProperties(Path propfile) throws CommandException {
         Properties dasprops = new Properties();
         InputStream fis = null;
         try {
-            fis = Files.newInputStream(propfile.toPath());
+            fis = Files.newInputStream(propfile);
             dasprops.load(fis);
             fis.close();
             fis = null;
         } catch (IOException ioex) {
-            throw new CommandException(Strings.get("Instance.cantReadDasProperties", propfile.getPath()));
+            throw new CommandException(Strings.get("Instance.cantReadDasProperties", propfile.toString()));
         } finally {
             if (fis != null) {
                 try {
@@ -359,12 +373,12 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         return dasprops;
     }
 
-    protected final Properties getNodeProperties(File propertyFile) throws CommandException {
+    protected final Properties getNodeProperties(Path propertyFile) throws CommandException {
         Properties nodeProps = new Properties();
-        try (InputStream fis = Files.newInputStream(propertyFile.toPath())) {
+        try (InputStream fis = Files.newInputStream(propertyFile)) {
             nodeProps.load(fis);
         } catch (IOException ioe) {
-            throw new CommandException(Strings.get("Instance.cantReadNodeProperties", propertyFile.getPath()));
+            throw new CommandException(Strings.get("Instance.cantReadNodeProperties", propertyFile.toString()));
         }
 
         return nodeProps;
@@ -372,22 +386,22 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
 
     protected final void whackFilesystem() throws CommandException {
         ServerDirs dirs = getServerDirs();
-        File whackee = dirs.getServerDir();
-        File parent = dirs.getServerParentDir();
-        File grandParent = dirs.getServerGrandParentDir();
+        Path whackee = dirs.getServerDir();
+        Path parent = dirs.getServerParentDir();
+        Path grandParent = dirs.getServerGrandParentDir();
 
-        if (whackee == null || !whackee.isDirectory()) {
+        if (whackee == null || !Files.isDirectory(whackee)) {
             throw new CommandException(Strings.get("DeleteInstance.noWhack", whackee));
         }
 
         // IT 12680 -- perhaps a new empty dir was created.  Get rid of it and
         // make this an error.
-        File[] files = whackee.listFiles();
+        List<Path> files = listFiles(whackee);
 
-        if (files == null || files.length <= 0) {
+        if (files == null || files.isEmpty()) {
             // empty dir
             if (files != null) {
-                FileUtils.whack(whackee);
+                FileUtils.whack(whackee.toFile());
             }
 
             throw new CommandException(Strings.get("DeleteInstance.noWhack", whackee));
@@ -397,29 +411,32 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         // the directory tree can be deleted on Windows.
         // The FileUtils.renameFile method has a retry built in.
         try {
-            File tmpwhackee = File.createTempFile("oldinst", null, parent);
-            if (!tmpwhackee.delete()) {
+            Path tmpwhackee = Files.createTempFile(parent, "oldinst", null);
+            try {
+                Files.delete(tmpwhackee);
+            }
+            catch (IOException ioex) {
                 throw new IOException(Strings.get("cantdelete", tmpwhackee));
             }
-            FileUtils.renameFile(whackee, tmpwhackee);
-            FileUtils.whack(tmpwhackee);
+            FileUtils.renameFile(whackee.toFile(), tmpwhackee.toFile());
+            FileUtils.whack(tmpwhackee.toFile());
         } catch (IOException ioe) {
             throw new CommandException(Strings.get("DeleteInstance.badWhackWithException", whackee, ioe, StringUtils.getStackTrace(ioe)));
         }
-        if (whackee.isDirectory()) {
+        if (Files.isDirectory(whackee)) {
             StringBuilder sb = new StringBuilder();
             sb.append("whackee=").append(whackee.toString());
             sb.append(", files in parent:");
             if (parent != null) {
-                files = parent.listFiles();
+                files = listFiles(parent);
                 if (files != null) {
-                    for (File f : files) {
+                    for (Path f : files) {
                         sb.append(f.toString()).append(", ");
                     }
                 }
             }
-            File f1 = new File(whackee.toString());
-            sb.append(", new wackee.exists=").append(f1.exists());
+            Path f1 = Path.of(whackee.toString());
+            sb.append(", new wackee.exists=").append(Files.exists(f1));
             throw new CommandException(Strings.get("DeleteInstance.badWhack", whackee) + ", " + sb.toString());
         }
 
@@ -427,15 +444,18 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         // Don't be too picky with throwin errors here...
         try {
             if (parent != null) {
-                files = parent.listFiles();
+                files = listFiles(parent);
 
                 if (noInstancesRemain(files)) {
-                    File tmpwhackee = File.createTempFile("oldnode", null, grandParent);
-                    if (!tmpwhackee.delete()) {
+                    Path tmpwhackee = Files.createTempFile(grandParent, "oldnode", null);
+                    try {
+                        Files.delete(tmpwhackee);
+                    }
+                    catch (IOException ioex) {
                         throw new IOException(Strings.get("cantdelete", tmpwhackee));
                     }
-                    FileUtils.renameFile(parent, tmpwhackee);
-                    FileUtils.whack(tmpwhackee);
+                    FileUtils.renameFile(parent.toFile(), tmpwhackee.toFile());
+                    FileUtils.whack(tmpwhackee.toFile());
                 }
             }
         } catch (IOException ioe) {
@@ -443,14 +463,28 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         }
     }
 
-    private boolean noInstancesRemain(File[] files) {
-        if (files == null || files.length <= 0) {
+    private boolean noInstancesRemain(List<Path> files) {
+        if (files == null || files.isEmpty()) {
             return true;
         }
 
-        return files.length == 1
-                && files[0].isDirectory()
-                && files[0].getName().equals("agent");
+        return files.size() == 1
+                && Files.isDirectory(files.get(0))
+                && files.get(0).getFileName().toString().equals("agent");
+    }
+
+
+    private List<Path> listFiles(Path dir) {
+        return listFiles(dir, f -> true);
+    }
+
+    private List<Path> listFiles(Path dir, Predicate<Path> filter) {
+        try (Stream<Path> entries = Files.list(dir)) {
+            return entries.filter(filter).collect(Collectors.toList());
+        }
+        catch (IOException ioex) {
+            return null;
+        }
     }
 
     /**
@@ -501,7 +535,7 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
      * if possible.  In any event, try to rewrite the das.properties
      * file with the new values.
      */
-    private int updateDasPort(Properties dasprops, int port, File propfile) {
+    private int updateDasPort(Properties dasprops, int port, java.nio.file.Path propfile) {
         if (port == 8686) {     // the old JRMP port
             logger.info(Strings.get("Instance.oldDasProperties",
                     propfile.toString(), Integer.toString(port),
@@ -543,7 +577,7 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         dasprops.setProperty("agent.das.port", Integer.toString(port));
         BufferedOutputStream bos = null;
         try {
-            bos = new BufferedOutputStream(Files.newOutputStream(propfile.toPath()));
+            bos = new BufferedOutputStream(Files.newOutputStream(propfile));
             dasprops.store(bos, "Domain Administration Server Connection Properties");
             bos.close();
             bos = null;
@@ -564,25 +598,20 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         return port;
     }
 
-    private File getTheOneAndOnlyNode(File parent) throws CommandException {
+    private Path getTheOneAndOnlyNode(Path parent) throws CommandException {
         // look for subdirs in the parent dir -- there must be one and only one
         // or there can be zero in which case we create one-and-only
 
-        File[] files = parent.listFiles(new FileFilter() {
-            @Override
-            public boolean accept(File f) {
-                return isDirectory(f);
-            }
-        });
+        List<Path> files = listFiles(parent, f -> isDirectory(f));
 
         // ERROR:  more than one node dir child
-        if (files != null && files.length > 1) {
+        if (files != null && files.size() > 1) {
             throw new CommandException(Strings.get("tooManyNodes", parent));
         }
 
         // the usual case -- one node dir child
-        if (files != null && files.length == 1)
-            return files[0];
+        if (files != null && files.size() == 1)
+            return files.get(0);
 
         /*
          * If there is no existing node dir child -- create one!
@@ -599,7 +628,7 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
                 if (hostname.equals(dashost) || NetUtils.isThisHostLocal(dashost)) {
                     hostname = "localhost" + "-" + domainName;
                 }
-                File f = new File(parent, hostname);
+                Path f = parent.resolve(hostname);
 
                 if (!(mkdirs(f) || isDirectory(f))) // for instance there is a regular file with that name
                 {
@@ -615,27 +644,22 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
         }
     }
 
-    private File getTheOneAndOnlyInstance(File parent) throws CommandException {
+    private Path getTheOneAndOnlyInstance(Path parent) throws CommandException {
         // look for subdirs in the parent dir -- there must be one and only one
 
-        File[] files = parent.listFiles(new FileFilter() {
-            @Override
-            public boolean accept(File f) {
-                return isDirectory(f);
-            }
-        });
+        List<Path> files = listFiles(parent, f -> isDirectory(f));
 
-        if (files == null || files.length == 0) {
+        if (files == null || files.isEmpty()) {
             throw new CommandException(Strings.get("Instance.noInstanceDirs", parent));
         }
 
         // expect two - the "agent" directory and the instance directory
-        if (files.length > 2 && checkOneAndOnly) {
+        if (files.size() > 2 && checkOneAndOnly) {
             throw new CommandException(Strings.get("Instance.tooManyInstanceDirs", parent));
         }
 
-        for (File f : files) {
-            if (!f.getName().equals("agent")) {
+        for (Path f : files) {
+            if (!f.getFileName().toString().equals("agent")) {
                 return f;
             }
         }
@@ -663,29 +687,29 @@ public abstract class LocalInstanceCommand extends LocalServerCommand {
     }
 
     @Override
-    protected File getMasterPasswordFile() {
+    protected Path getMasterPasswordFile() {
         if (nodeDirChild == null) {
             return null;
         }
 
-        File mpLocation = new File(new File(nodeDirChild, "agent"), MASTERPASSWORD_LOCATION_FILE);
-        File mp;
+        Path mpLocation = nodeDirChild.resolve("agent").resolve(MASTERPASSWORD_LOCATION_FILE);
+        Path mp;
 
-        if (mpLocation.canRead()) {
+        if (Files.isReadable(mpLocation)) {
             try {
-                String path = Files.readString(mpLocation.toPath(), StandardCharsets.UTF_8);
-                mp = new File(path);
+                String path = Files.readString(mpLocation, StandardCharsets.UTF_8);
+                mp = Path.of(path);
             }
             catch (IOException e) {
                 Logger.getAnonymousLogger().log(Level.WARNING,
                     "Failed to read master-password-location file due error: ", e);
-                mp = new File(new File(nodeDirChild, "agent"), MASTERPASSWORD_FILE);
+                mp = nodeDirChild.resolve("agent").resolve(MASTERPASSWORD_FILE);
             }
         } else {
-            mp = new File(new File(nodeDirChild, "agent"), MASTERPASSWORD_FILE);
+            mp = nodeDirChild.resolve("agent").resolve(MASTERPASSWORD_FILE);
         }
 
-        if (!mp.canRead()) {
+        if (!Files.isReadable(mp)) {
             return null;
         }
 

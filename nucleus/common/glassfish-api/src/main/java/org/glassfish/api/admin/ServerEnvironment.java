@@ -45,7 +45,7 @@ import com.sun.enterprise.module.bootstrap.StartupContext;
 
 import org.jvnet.hk2.annotations.Contract;
 
-import java.io.File;
+import java.nio.file.Path;
 
 /**
  * Allow access to the environment under which GlassFish operates.
@@ -66,7 +66,7 @@ public interface ServerEnvironment {
 
     String getDomainName();
 
-    File getInstanceRoot();
+    Path getInstanceRoot();
 
     /**
      * return the startup context used to initialize this runtime
@@ -76,62 +76,62 @@ public interface ServerEnvironment {
     /**
      *
      */
-    File getConfigDirPath();
+    Path getConfigDirPath();
 
     /**
      * Gets the directory for hosting user-provided jar files.
      * Normally {@code ROOT/lib}
      */
-    File getLibPath();
+    Path getLibPath();
 
     /**
      * Gets the directory to store deployed applications
      * Normally {@code ROOT/applications}
      */
-    File getApplicationRepositoryPath();
+    Path getApplicationRepositoryPath();
 
     /**
      * Gets the directory to store generated stuff.
      * Normally {@code ROOT/generated}
      */
-    File getApplicationStubPath();
+    Path getApplicationStubPath();
 
     /**
      * Returns the path for compiled JSP Pages from an application
      * that is deployed on this instance. By default all such compiled JSPs
      * should lie in the same folder.
      */
-    File getApplicationCompileJspPath();
+    Path getApplicationCompileJspPath();
 
-    File getApplicationGeneratedXMLPath();
+    Path getApplicationGeneratedXMLPath();
 
-    File getApplicationEJBStubPath();
+    Path getApplicationEJBStubPath();
 
-    File getApplicationPolicyFilePath();
+    Path getApplicationPolicyFilePath();
 
     /**
      * Gets the directory to store external alternate deployment descriptor
      * Normally {@code ROOT/generated/altdd}
      */
-    File getApplicationAltDDPath();
+    Path getApplicationAltDDPath();
 
     /** A JCEKS keystore which is locked with a fixed-key. This is the "security-by-obfuscation"
      *  carried over from V2.
      *
-     * @return File representing the JCEKS store containing the real master password
+     * @return Path representing the JCEKS store containing the real master password
      */
-    File getMasterPasswordFile();
+    Path getMasterPasswordFile();
 
     /** A Java KeyStore which is locked by administrator's master password.
-     * @return File representing the JKS which is server's keystore in developer-product case
+     * @return Path representing the JKS which is server's keystore in developer-product case
      */
-    File getJKS();
+    Path getJKS();
 
     /**
      * The truststore used by the server.
-     * @return File for the truststore
+     * @return Path for the truststore
      */
-    File getTrustStore();
+    Path getTrustStore();
 
 
     /**

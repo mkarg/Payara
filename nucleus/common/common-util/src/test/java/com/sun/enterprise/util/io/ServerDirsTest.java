@@ -41,7 +41,8 @@
 package com.sun.enterprise.util.io;
 
 import com.sun.enterprise.util.ObjectAnalyzer;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.util.Stack;
 import org.junit.After;
@@ -62,16 +63,16 @@ public class ServerDirsTest {
     @BeforeClass
     public static void setUpClass() throws Exception {
         final ClassLoader cl = ServerDirsTest.class.getClassLoader();
-        childFile = new File(cl.getResource("grandparent/parent/child").toURI());
-        parentFile = new File(cl.getResource("grandparent/parent").toURI());
-        grandParentFile = new File(cl.getResource("grandparent").toURI());
+        childFile = Path.of(cl.getResource("grandparent/parent/child").toURI());
+        parentFile = Path.of(cl.getResource("grandparent/parent").toURI());
+        grandParentFile = Path.of(cl.getResource("grandparent").toURI());
         initUserDirs();
-        assertTrue(new File(childFile, "readme.txt").isFile());
-        assertTrue(childFile.isDirectory());
-        assertTrue(parentFile.isDirectory());
-        assertTrue(grandParentFile.isDirectory());
-        assertTrue(userNextToTopLevelFile.isDirectory());
-        assertTrue(userTopLevelFile.isDirectory());
+        assertTrue(Files.isRegularFile(childFile.resolve("readme.txt")));
+        assertTrue(Files.isDirectory(childFile));
+        assertTrue(Files.isDirectory(parentFile));
+        assertTrue(Files.isDirectory(grandParentFile));
+        assertTrue(Files.isDirectory(userNextToTopLevelFile));
+        assertTrue(Files.isDirectory(userTopLevelFile));
     }
 
     /**
@@ -81,8 +82,8 @@ public class ServerDirsTest {
     @Test(expected = IOException.class)
     public void testNoParent() throws Exception {
         assertNotNull(userTopLevelFile);
-        assertTrue(userTopLevelFile.isDirectory());
-        assertNull(userTopLevelFile.getParentFile());
+        assertTrue(Files.isDirectory(userTopLevelFile));
+        assertNull(userTopLevelFile.getParent());
 
         try {
             ServerDirs sd = new ServerDirs(userTopLevelFile);
@@ -99,7 +100,7 @@ public class ServerDirsTest {
     @Test
     public void testNoGrandParent() throws Exception {
     assertNotNull(userNextToTopLevelFile);
-    assertTrue(userNextToTopLevelFile.isDirectory());
+    assertTrue(Files.isDirectory(userNextToTopLevelFile));
     File parent = userNextToTopLevelFile.getParentFile();
     assertNotNull(parent);
     assertNull(parent.getParentFile());
@@ -130,12 +131,12 @@ public class ServerDirsTest {
         // we need this info to simulate an illegal condition like
         // specifying a directory that has no parent and/or grandparent
 
-        Stack<File> stack = new Stack<File>();
-        File f = childFile;  // guaranteed to have a valid parent and grandparent
+        Stack<Path> stack = new Stack<Path>();
+        Path f = childFile;  // guaranteed to have a valid parent and grandparent
 
         do {
             stack.push(f);
-            f = f.getParentFile();
+            f = f.getParent();
         }
         while(f != null);
 
@@ -144,9 +145,9 @@ public class ServerDirsTest {
         userTopLevelFile = stack.pop();
         userNextToTopLevelFile = stack.pop();
     }
-    private static File childFile;
-    private static File parentFile;
-    private static File grandParentFile;
-    private static File userTopLevelFile;
-    private static File userNextToTopLevelFile;
+    private static Path childFile;
+    private static Path parentFile;
+    private static Path grandParentFile;
+    private static Path userTopLevelFile;
+    private static Path userNextToTopLevelFile;
 }

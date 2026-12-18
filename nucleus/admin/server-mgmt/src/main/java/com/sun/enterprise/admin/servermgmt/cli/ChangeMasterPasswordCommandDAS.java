@@ -95,7 +95,7 @@ public class ChangeMasterPasswordCommandDAS extends LocalDomainCommand {
             HostAndPort adminAddress = getAdminAddress();
             if (isRunning(adminAddress.getHost(), adminAddress.getPort()))
                 throw new CommandException(STRINGS.get("domain.is.running", getDomainName(), getDomainRootDir()));
-            DomainConfig domainConfig = new DomainConfig(getDomainName(), getDomainsDir().getAbsolutePath());
+            DomainConfig domainConfig = new DomainConfig(getDomainName(), getDomainsDir().toAbsolutePath().toString());
             PEDomainsManager manager = new PEDomainsManager();
             String mp = super.readFromMasterPasswordFile();
             if (mp == null) {

@@ -103,7 +103,7 @@ public abstract class BackupCommands extends LocalDomainCommand {
             
             try {
             
-                domainDirParam = DomainDirs.getDefaultDomainsDir().getPath();
+                domainDirParam = DomainDirs.getDefaultDomainsDir().toString();
             } catch (IOException ioe) {
                 throw new CommandException(ioe.getMessage());
             }

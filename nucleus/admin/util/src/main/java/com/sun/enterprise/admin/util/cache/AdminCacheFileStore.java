@@ -41,6 +41,7 @@
 
 package com.sun.enterprise.admin.util.cache;
 
+import java.nio.file.Path;
 import com.sun.enterprise.admin.util.AdminLoggerInfo;
 import com.sun.enterprise.security.store.AsadminSecurityUtil;
 import com.sun.enterprise.util.io.FileUtils;
@@ -107,19 +108,19 @@ public class AdminCacheFileStore implements AdminCache {
     }
 
     private File getCacheFile(String key) throws IOException{
-        File dir = AsadminSecurityUtil.getDefaultClientDir();
+        Path dir = AsadminSecurityUtil.getDefaultClientDir();
         int idx = key.lastIndexOf('/');
         if (idx > 0) {
-            dir = new File(dir, key.substring(0, idx));
+            dir = dir.resolve(key.substring(0, idx));
 
-            if(!FileUtils.mkdirsMaybe(dir))
+            if(!FileUtils.mkdirsMaybe(dir.toFile()))
                 throw new IOException("Can't create directory: " + dir);
             key = key.substring(idx + 1);
             if (key.isEmpty()) {
                 key = DEFAULT_FILENAME;
             }
         }
-        return new File(dir, key);
+        return dir.resolve(key).toFile();
     }
 
     @Override

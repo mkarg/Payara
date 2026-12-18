@@ -154,7 +154,7 @@ public class ACCLogger extends Logger {
         handler.setFormatter(new SimpleFormatter());
         handler.setLevel(level);
         File lockFile = new File(filePath + ".lck");
-        FileUtils.deleteOnExit(lockFile);
+        FileUtils.deleteOnExit(lockFile.toPath());
         return handler;
     }
 

@@ -50,6 +50,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 /** A {@link LoginInfoStore} that reads the information from the default file ".gfclient/pass"
  * and stores it as a map in the memory. It is not guaranteed that the concurrent
@@ -65,7 +66,7 @@ public class MemoryHashLoginInfoStore implements LoginInfoStore {
     private static final Base64.Decoder decoder = Base64.getMimeDecoder();
 
     private Map<HostPortKey, LoginInfo> state;
-    private final File store;
+    private final Path store;
     /**
      * Creates a new instance of MemoryHashLoginInfoStore. A side effect of calling
      * this constructor is that if the default store does not exist, it will be created.
@@ -73,17 +74,18 @@ public class MemoryHashLoginInfoStore implements LoginInfoStore {
      */
     public MemoryHashLoginInfoStore() throws StoreException {
         try {
-            final File dir = AsadminSecurityUtil.getDefaultClientDir();
-            store = new File(dir, DEFAULT_STORE_NAME);
+            final Path dir = AsadminSecurityUtil.getDefaultClientDir();
+            store = dir.resolve(DEFAULT_STORE_NAME);
 
-            if (store.createNewFile()) {
-                try (BufferedWriter bw = Files.newBufferedWriter(store.toPath())) {
+            if (!Files.exists(store)) {
+                Files.createFile(store);
+                try (BufferedWriter bw = Files.newBufferedWriter(store)) {
                     FileMapTransform.writePreamble(bw);
                 }
                 state = new HashMap<> ();
             }
             else {
-                try (BufferedReader br = Files.newBufferedReader(store.toPath())) {
+                try (BufferedReader br = Files.newBufferedReader(store)) {
                     state = FileMapTransform.readAll(br);
                 }
             }
@@ -145,17 +147,17 @@ public class MemoryHashLoginInfoStore implements LoginInfoStore {
 
     @Override
     public String getName() {
-        return store.getAbsoluteFile().getAbsolutePath();
+        return store.toAbsolutePath().toString();
     }
 
     ///// PRIVATE METHODS /////
     private void commit(final HostPortKey key, LoginInfo old) {
-        try (BufferedWriter writer = Files.newBufferedWriter(store.toPath())) {
+        try (BufferedWriter writer = Files.newBufferedWriter(store)) {
             FileMapTransform.writeAll(state.values(), writer);
         } catch(final Exception e) {
             state.put(key, old); //try to roll back, first memory
             if (old != null) {
-                try (BufferedWriter writer = Files.newBufferedWriter(store.toPath())) { // then disk, if the old value is not null
+                try (BufferedWriter writer = Files.newBufferedWriter(store)) { // then disk, if the old value is not null
                     FileMapTransform.writeAll(state.values(), writer);
                 } catch (final Exception ae) {
                     throw new RuntimeException("catastrophe, can't write it to file");
@@ -175,7 +177,7 @@ public class MemoryHashLoginInfoStore implements LoginInfoStore {
          */
         try
         {
-            if(store == null || !store.exists())
+            if(store == null || !Files.exists(store))
                 return;
 
             FileProtectionUtility.chmod0600(store);

@@ -40,7 +40,7 @@
 
 package com.sun.enterprise.util.zip;
 
-import java.io.File;
+import java.nio.file.Path;
 
 /** 
  * This class encapsulates the two pieces of information required to make a
@@ -55,7 +55,7 @@ public class ZipItem
 	 * @param name The zip entry name - i.e. the relative path in the zip file
 	 * @throws ZipFileException
 	 */	
-	public ZipItem(File file, String name) throws ZipFileException
+	public ZipItem(Path file, String name) throws ZipFileException
 	{
 		//if(!file.exists())
 		//	throw new ZipFileException("File doesn't exist: " + file);
@@ -74,7 +74,7 @@ public class ZipItem
 	 */	
 	public String toString()
 	{
-		return "File: " + file.getPath() + ", name: " + name;
+		return "File: " + file + ", name: " + name;
 	}
 
     /**
@@ -92,13 +92,13 @@ public class ZipItem
      *
      * @return  the actual file
      */
-    public File getFile() 
+    public Path getFile() 
     {
         return this.file;
     }
 	
 	///////////////////////////////////////////////////////////////////////////
 
-	File	file;
+	Path	file;
 	String	name;
 }

@@ -41,7 +41,8 @@
 package com.sun.enterprise.admin.launcher;
 
 import com.sun.enterprise.universal.io.SmartFile;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import static com.sun.enterprise.util.SystemPropertyConstants.*;
 
@@ -71,15 +72,15 @@ class GFDomainLauncher extends GFLauncher {
     }
 
     @Override
-    List<File> getMainClasspath() throws GFLauncherException {
-        List<File> list = new ArrayList<File>();
-        File dir = new File(getEnvProps().get(INSTALL_ROOT_PROPERTY),"modules");
+    List<Path> getMainClasspath() throws GFLauncherException {
+        List<Path> list = new ArrayList<Path>();
+        Path dir = Path.of(getEnvProps().get(INSTALL_ROOT_PROPERTY)).resolve("modules");
 
-        File bootjar = new File(dir, BOOTSTRAP_JAR);
-        if (!bootjar.exists() && !isFakeLaunch())
-            throw new GFLauncherException("nobootjar", dir.getPath());
+        Path bootjar = dir.resolve(BOOTSTRAP_JAR);
+        if (!Files.exists(bootjar) && !isFakeLaunch())
+            throw new GFLauncherException("nobootjar", dir.toString());
 
-        if(bootjar.exists())
+        if(Files.exists(bootjar))
             list.add(SmartFile.sanitize(bootjar));
 
         return list;

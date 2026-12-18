@@ -41,6 +41,7 @@
 
 package com.sun.enterprise.v3.server;
 
+import java.nio.file.Path;
 import fish.payara.nucleus.hotdeploy.HotDeployService;
 import fish.payara.nucleus.hotdeploy.ApplicationState;
 import com.sun.enterprise.config.serverbeans.*;
@@ -2306,7 +2307,7 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
          * Note that some deployments - such as of OSGI modules - might not
          * create any generated content.
          */
-        final File generatedContentZip = createGeneratedContentZip();
+        final Path generatedContentZip = createGeneratedContentZip();
 
         ZipOutputStream zipOS = null;
 
@@ -2317,7 +2318,7 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
          * based at the instance's generated/ directory and the files - including
          * empty directories if appropriate - will be stored in the right places.
          */
-        final File baseDir = dc.getScratchDir("xml").getParentFile().getParentFile();
+        final Path baseDir = dc.getScratchDir("xml").getParent().getParent();
 
         for (String scratchType : UPLOADED_GENERATED_DIRS) {
 
@@ -2331,39 +2332,39 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
              */
             zipOS.close();
             // set the generated content param
-            paramMap.set("generatedcontent", generatedContentZip.getAbsolutePath());
+            paramMap.set("generatedcontent", generatedContentZip.toAbsolutePath().toString());
         }
     }
 
-    private File createGeneratedContentZip() throws IOException {
-        final File tempFile = File.createTempFile("gendContent", ".zip");
+    private Path createGeneratedContentZip() throws IOException {
+        final Path tempFile = Files.createTempFile("gendContent", ".zip");
         FileUtils.deleteOnExit(tempFile);
         return tempFile;
     }
 
     private ZipOutputStream addScratchContentIfPresent(final DeploymentContext dc,
-            final File baseDir,
+            final Path baseDir,
             ZipOutputStream zipOS,
-            final File generatedContentZip,
+            final Path generatedContentZip,
             final String scratchDirName) throws IOException {
-        final File genDir = dc.getScratchDir(scratchDirName);
-        if (genDir.isDirectory()) {
+        final Path genDir = dc.getScratchDir(scratchDirName);
+        if (Files.isDirectory(genDir)) {
             if (zipOS == null) {
                 zipOS = new ZipOutputStream(
-                    new BufferedOutputStream(Files.newOutputStream(generatedContentZip.toPath())));
+                    new BufferedOutputStream(Files.newOutputStream(generatedContentZip)));
             }
             addFileToZip(zipOS, baseDir, genDir);
         }
         return zipOS;
     }
 
-    private void addFileToZip(final ZipOutputStream zipOS, final File baseDir, final File f) throws IOException {
-        final String entryName = baseDir.toURI().relativize(f.toURI()).getPath();
+    private void addFileToZip(final ZipOutputStream zipOS, final Path baseDir, final Path f) throws IOException {
+        final String entryName = baseDir.toUri().relativize(f.toUri()).getPath();
         final ZipEntry entry = new ZipEntry(entryName);
         zipOS.putNextEntry(entry);
-        if ( ! f.isDirectory()) {
+        if ( ! Files.isDirectory(f)) {
             try {
-                Files.copy(f.toPath(), zipOS);
+                Files.copy(f, zipOS);
             } finally {
                 zipOS.closeEntry();
             }
@@ -2372,8 +2373,10 @@ public class ApplicationLifecycle implements Deployment, PostConstruct {
              * A directory entry has no content itself.
              */
             zipOS.closeEntry();
-            for (File subFile : f.listFiles()) {
-                addFileToZip(zipOS, baseDir, subFile);
+            try (java.util.stream.Stream<Path> subFiles = Files.list(f)) {
+                for (Path subFile : subFiles.collect(java.util.stream.Collectors.toList())) {
+                    addFileToZip(zipOS, baseDir, subFile);
+                }
             }
         }
     }

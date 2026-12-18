@@ -41,6 +41,7 @@ package com.sun.enterprise.util.io;
 
 import com.sun.enterprise.universal.io.SmartFile;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
@@ -80,14 +81,14 @@ public class FileUtilsTest {
     }
     @Test
     public void testParent() {
-        File f = null;
-        assertNull(FileUtils.getParentFile(f));
-        f = new File("/foo/././././.");
-        File wrongGrandParent = f.getParentFile().getParentFile();
-        File correctParent = FileUtils.getParentFile(f);
-        File sanitizedChild = SmartFile.sanitize(f);
-        File sanitizedWrongGrandParent = SmartFile.sanitize(wrongGrandParent);
-        File shouldBeSameAsChild = new File(correctParent, "foo");
+        Path f = null;
+        assertNull(FileUtils.getParentFile(null));
+        f = Path.of("/foo/././././.");
+        Path wrongGrandParent = f.getParent().getParent();
+        Path correctParent = FileUtils.getParentFile(f.toFile()).toPath();
+        Path sanitizedChild = SmartFile.sanitize(f);
+        Path sanitizedWrongGrandParent = SmartFile.sanitize(wrongGrandParent);
+        Path shouldBeSameAsChild = correctParent.resolve("foo");
 
         // check this out -- surprise!!!!
         assertEquals(sanitizedWrongGrandParent, sanitizedChild);

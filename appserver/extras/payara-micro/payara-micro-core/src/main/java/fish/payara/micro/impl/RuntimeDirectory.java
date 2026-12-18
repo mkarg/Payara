@@ -101,7 +101,7 @@ class RuntimeDirectory {
             if (!directory.delete() || !directory.mkdir()) { // convert the file into a directory.
                 throw new IOException("cannot create directory: " + directory.getAbsolutePath());
             }
-            FileUtils.deleteOnExit(directory);
+            FileUtils.deleteOnExit(directory.toPath());
         } else {
             directory = new File(runTimeDir);
         }
@@ -165,7 +165,7 @@ class RuntimeDirectory {
                         File outputFile = new File(configDir, fileName);
 
                         if (isTempDir) {
-                            FileUtils.deleteOnExit(outputFile);
+                            FileUtils.deleteOnExit(outputFile.toPath());
                         }
 
                         // only unpack if an existing file is not there

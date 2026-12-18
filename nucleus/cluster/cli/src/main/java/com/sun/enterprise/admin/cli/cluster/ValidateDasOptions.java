@@ -47,6 +47,7 @@ import org.jvnet.hk2.annotations.Service;
 import org.glassfish.api.Param;
 import org.glassfish.api.admin.*;
 import org.glassfish.hk2.api.PerLookup;
+import java.nio.file.Path;
 
 /**
  * Validate DAS host, port, secure options.
@@ -59,12 +60,12 @@ public class ValidateDasOptions extends LocalInstanceCommand {
     private String instanceName0;
 
     @Override
-    protected boolean mkdirs(File f) {
+    protected boolean mkdirs(Path f) {
         return false;
     }
     
     @Override
-    protected boolean isDirectory(File f) {
+    protected boolean isDirectory(Path f) {
         return true;
     }
 
@@ -78,10 +79,9 @@ public class ValidateDasOptions extends LocalInstanceCommand {
         instanceName = instanceName0;
         super.validate();
 
-        File dasProperties = new File(new File(nodeDirChild, "agent" 
-                + File.separator + "config"), "das.properties");
+        java.nio.file.Path dasProperties = nodeDirChild.resolve("agent/config").resolve("das.properties");
 
-        if (dasProperties.isFile()) {
+        if (java.nio.file.Files.isRegularFile(dasProperties)) {
             validateDasOptions(programOpts.getHost(), String.valueOf(programOpts.getPort()),
                     String.valueOf(programOpts.isSecure()), dasProperties);
         }

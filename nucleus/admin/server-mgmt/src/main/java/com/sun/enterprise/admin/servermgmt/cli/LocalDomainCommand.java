@@ -43,6 +43,7 @@ package com.sun.enterprise.admin.servermgmt.cli;
 import com.sun.enterprise.util.io.DomainDirs;
 import com.sun.enterprise.util.io.ServerDirs;
 import java.io.*;
+import java.nio.file.Path;
 
 import org.glassfish.api.Param;
 import org.glassfish.api.admin.*;
@@ -88,11 +89,11 @@ public abstract class LocalDomainCommand extends LocalServerCommand {
         initDomain();
     }
 
-    protected final File getDomainsDir() {
+    protected final Path getDomainsDir() {
         return dd.getDomainsDir();
     }
 
-    protected final File getDomainRootDir() {
+    protected final Path getDomainRootDir() {
         return dd.getDomainDir();
     }
 
@@ -117,10 +118,10 @@ public abstract class LocalDomainCommand extends LocalServerCommand {
 
     protected void initDomain() throws CommandException {
         try {
-            File domainsDirFile = null;
+            Path domainsDirFile = null;
 
             if (ok(domainDirParam))
-                domainsDirFile = new File(domainDirParam);
+                domainsDirFile = Path.of(domainDirParam);
 
             dd = new DomainDirs(domainsDirFile, getDomainName());
             setServerDirs(dd.getServerDirs());
@@ -130,7 +131,7 @@ public abstract class LocalDomainCommand extends LocalServerCommand {
         setLocalPassword();
     }
 
-    protected boolean isThisDAS(File ourDir) {
+    protected boolean isThisDAS(Path ourDir) {
         return isThisServer(ourDir, DOMAIN_ROOT_KEY);
     }
 

@@ -640,7 +640,7 @@ public class DefaultServlet extends HttpServlet {
         File contentFile = new File(tempDir, convertedResourcePath);
         if (contentFile.createNewFile()) {
             // Clean up contentFile when Tomcat is terminated
-            FileUtils.deleteOnExit(contentFile);
+            FileUtils.deleteOnExit(contentFile.toPath());
         }
 
         Resource oldResource = null;

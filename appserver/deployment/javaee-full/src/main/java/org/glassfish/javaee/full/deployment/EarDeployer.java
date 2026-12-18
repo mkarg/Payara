@@ -41,6 +41,7 @@
 
 package org.glassfish.javaee.full.deployment;
 
+import java.nio.file.Path;
 import com.sun.enterprise.deployment.Application;
 import com.sun.enterprise.deployment.BundleDescriptor;
 import org.glassfish.api.ActionReport.ExitCode;
@@ -493,10 +494,10 @@ public class EarDeployer implements Deployer {
         }
 
         @Override
-        public File getScratchDir(String subDirName) {
+        public Path getScratchDir(String subDirName) {
             String modulePortion = Util.getURIName(
                 getSource().getURI());
-            return (new File(super.getScratchDir(subDirName),
+            return (super.getScratchDir(subDirName).resolve(
                 modulePortion));
         }
 

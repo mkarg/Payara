@@ -40,6 +40,7 @@
 // Portions Copyright 2017-2026 Payara Foundation and/or its affiliates
 package com.sun.enterprise.security.embedded;
 
+import java.nio.file.Path;
 import com.sun.enterprise.config.serverbeans.AuthRealm;
 import com.sun.enterprise.config.serverbeans.SecurityService;
 import com.sun.enterprise.security.EmbeddedSecurity;
@@ -89,7 +90,7 @@ public class EmbeddedSecurityUtil implements EmbeddedSecurity {
             throw new IllegalArgumentException("Null inputs");
         }
 
-        File toInstanceDir = habitat.<ServerEnvironmentImpl>getService(ServerEnvironmentImpl.class).getInstanceRoot();
+        Path toInstanceDir = habitat.<ServerEnvironmentImpl>getService(ServerEnvironmentImpl.class).getInstanceRoot();
 
         List<String> fileNames = new ArrayList<>();
 
@@ -120,7 +121,7 @@ public class EmbeddedSecurityUtil implements EmbeddedSecurity {
             fileNames.add(loginConf);
             fileNames.add(secPolicy);
 
-            File toConfigDir = new File(toInstanceDir, "config");
+            File toConfigDir = toInstanceDir.resolve("config").toFile();
             if (!toConfigDir.exists()) {
                 if (!toConfigDir.mkdir()) {
                     throw new IOException();

@@ -65,6 +65,10 @@ import com.sun.enterprise.util.StringUtils;
 
 
 import com.sun.enterprise.security.store.PasswordAdapter;
+import java.util.stream.Stream;
+import java.util.stream.Collectors;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /**
  *  Base class for SSH provisioning commands.
@@ -256,24 +260,30 @@ abstract class NativeRemoteCommandsBase extends CLICommand {
         boolean connStatus = false;
 
         try {
-            File domainsDirFile = DomainDirs.getDefaultDomainsDir();
+            Path domainsDirFile = DomainDirs.getDefaultDomainsDir();
             if (domainsDirFile != null) {
-                File[] files = domainsDirFile.listFiles(File::isDirectory);
+                List<Path> files;
+                try (Stream<Path> entries = Files.list(domainsDirFile)) {
+                    files = entries.filter(Files::isDirectory).collect(Collectors.toList());
+                }
+                catch (IOException ioex) {
+                    files = null;
+                }
                 if (files != null) {
-                    for (File f : files) {
-                        System.setProperty(SystemPropertyConstants.INSTANCE_ROOT_PROPERTY, f.getAbsolutePath());
+                    for (Path f : files) {
+                        System.setProperty(SystemPropertyConstants.INSTANCE_ROOT_PROPERTY, f.toAbsolutePath().toString());
                         try {
                             final PasswordAdapter pa = new PasswordAdapter(null);
                             final boolean exists = pa.aliasExists(alias);
                             if (exists) {
-                                String mPass = getMasterPassword(f.getName());
+                                String mPass = getMasterPassword(f.getFileName().toString());
                                 expandedPassword = new PasswordAdapter(mPass.toCharArray()).getPasswordForAlias(alias);
                             }
                         } catch (Exception e) {
                             if (logger.isLoggable(Level.FINER)) {
                                 logger.finer(StringUtils.cat(": ", alias, e.getMessage()));
                             }
-                            logger.warning(Strings.get("GetPasswordFailure", f.getName()));
+                            logger.warning(Strings.get("GetPasswordFailure", f.getFileName().toString()));
                             continue;
                         }
 
@@ -284,7 +294,7 @@ abstract class NativeRemoteCommandsBase extends CLICommand {
                                 sshL.init(getRemoteUser(), host, getRemotePort(), sshpassword, null, null, logger);
                                 connStatus = sshL.checkPasswordAuth();
                                 if (!connStatus) {
-                                    logger.warning(Strings.get("PasswordAuthFailure", f.getName()));
+                                    logger.warning(Strings.get("PasswordAuthFailure", f.getFileName().toString()));
                                 }
                             } else {
                                 sshkeypassphrase = expandedPassword;
@@ -292,7 +302,7 @@ abstract class NativeRemoteCommandsBase extends CLICommand {
                                     sshL.init(getRemoteUser(), hosts[0], getRemotePort(), sshpassword, getSshKeyFile(), sshkeypassphrase, logger);
                                     connStatus = sshL.checkConnection();
                                     if (!connStatus) {
-                                        logger.warning(Strings.get("PasswordAuthFailure", f.getName()));
+                                        logger.warning(Strings.get("PasswordAuthFailure", f.getFileName().toString()));
                                     }
                                 }
                             }

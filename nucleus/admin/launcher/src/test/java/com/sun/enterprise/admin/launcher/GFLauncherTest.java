@@ -43,6 +43,8 @@ package com.sun.enterprise.admin.launcher;
 
 import com.sun.enterprise.universal.xml.MiniXmlParserException;
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import org.glassfish.api.admin.RuntimeType;
 import org.junit.*;
@@ -61,19 +63,19 @@ public class GFLauncherTest {
     public static void setUpClass() throws Exception {
         ClassLoader cl = GFLauncherTest.class.getClassLoader();
 
-        File asenv = new File(cl.getResource("config/asenv.bat").toURI());
-        installDir = asenv.getParentFile().getParentFile();
-        domainsDir = new File(installDir, "domains");
+        Path asenv = Path.of(cl.getResource("config/asenv.bat").toURI());
+        installDir = asenv.getParent().getParent();
+        domainsDir = installDir.resolve("domains");
         assertTrue("domain1 -- domain.xml is missing!!",
-                new File(domainsDir, "domain1/config/domain.xml").exists());
+                Files.exists(domainsDir.resolve("domain1/config/domain.xml")));
         assertTrue("domain2 -- domain.xml is missing!!",
-                new File(domainsDir, "domain2/config/domain.xml").exists());
+                Files.exists(domainsDir.resolve("domain2/config/domain.xml")));
         assertTrue("domain3 -- domain.xml is missing!!",
-                new File(domainsDir, "domain3/config/domain.xml").exists());
+                Files.exists(domainsDir.resolve("domain3/config/domain.xml")));
         assertTrue("baddomain -- domain.xml is missing!!",
-                new File(domainsDir, "baddomain/config/domain.xml").exists());
+                Files.exists(domainsDir.resolve("baddomain/config/domain.xml")));
         assertTrue("domainNoLog -- domain.xml is missing!!",
-                new File(domainsDir, "domainNoLog/config/domain.xml").exists());
+                Files.exists(domainsDir.resolve("domainNoLog/config/domain.xml")));
     }
 
     @AfterClass
@@ -214,8 +216,8 @@ public class GFLauncherTest {
     }
 
     //private static File domain1, domain2, domain3, domain4, domain5;
-    private static File installDir;
-    private static File domainsDir;
+    private static Path installDir;
+    private static Path domainsDir;
     private GFLauncher launcher;
     private GFLauncherInfo info;
 }

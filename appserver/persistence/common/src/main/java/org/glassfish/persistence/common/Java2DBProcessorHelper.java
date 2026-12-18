@@ -167,7 +167,7 @@ public class Java2DBProcessorHelper {
 
         try {
             appGeneratedLocation =
-                ctx.getScratchDir("ejb").getCanonicalPath() + File.separator;
+                ctx.getScratchDir("ejb").toFile().getCanonicalPath() + File.separator;
         } catch (Exception e) {
             throw new RuntimeException(
                 I18NHelper.getMessage(messages,

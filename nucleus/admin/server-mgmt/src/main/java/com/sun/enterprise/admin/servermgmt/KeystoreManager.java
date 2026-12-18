@@ -128,10 +128,10 @@ public class KeystoreManager {
             nonFinalKeyTool = SmartFile.sanitize(k.getPath());
         } else {
             // can't find it in a JDK. Maybe it is in the PATH?
-            k = ProcessUtils.getExe(KEYTOOL_EXE_NAME);
+            Path exe = ProcessUtils.getExe(KEYTOOL_EXE_NAME);
 
-            if (k != null && k.canExecute()) {
-                nonFinalKeyTool = k.getPath();
+            if (exe != null && Files.isExecutable(exe)) {
+                nonFinalKeyTool = exe.toString();
             }
         }
         KEYTOOL_CMD = nonFinalKeyTool;

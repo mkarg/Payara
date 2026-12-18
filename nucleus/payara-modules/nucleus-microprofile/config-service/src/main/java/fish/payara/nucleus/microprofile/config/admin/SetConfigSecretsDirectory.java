@@ -106,7 +106,7 @@ public class SetConfigSecretsDirectory implements AdminCommand {
             absolute = false;
             // ok try relative to the server root
             context.getActionReport().appendMessage("Could not find readable directory at " + directoryPath.toString() + "\n");
-            Path instanceRoot = env.getInstanceRoot().toPath();
+            Path instanceRoot = env.getInstanceRoot();
             Path relative = Paths.get(instanceRoot.toString(), directory);
             if (!Files.isDirectory(relative) || !Files.exists(relative) || !Files.isReadable(relative)) {
                 context.getActionReport().appendMessage("Could not find readable directory at " + relative.toString() + "\n");

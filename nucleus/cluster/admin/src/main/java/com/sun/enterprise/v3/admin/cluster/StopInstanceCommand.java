@@ -203,7 +203,7 @@ public class StopInstanceCommand extends StopServer implements AdminCommand, Pos
         // this should be replaced with method from Node config bean.
         if (node.isLocal()) {
             try {
-                pidFile = new File(insDU.getLocalInstanceDir(instance.getName()), "config/pid");
+                pidFile = insDU.getLocalInstanceDir(instance.getName()).resolve("config/pid").toFile();
             } catch (java.io.IOException eio) {
                 // could not get the file name so can't see if it still exists.  Need to exit
                 return;
@@ -215,7 +215,7 @@ public class StopInstanceCommand extends StopServer implements AdminCommand, Pos
 
         } else if (node.getType().equals("SSH")) {
             try {
-                pidFile = new File(insDU.getLocalInstanceDir(instance.getName()), "config/pid");
+                pidFile = insDU.getLocalInstanceDir(instance.getName()).resolve("config/pid").toFile();
             } catch (java.io.IOException eio) {
                 // could not get the file name so can't see if it still exists.  Need to exit
                 return;

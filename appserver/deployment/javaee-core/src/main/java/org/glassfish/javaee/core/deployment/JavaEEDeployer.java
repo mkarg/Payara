@@ -120,7 +120,7 @@ public abstract class   JavaEEDeployer<T extends Container, U extends Applicatio
             classpath.append(File.pathSeparator);
 
             // add the stubs dir
-            classpath.append(ctx.getScratchDir("ejb").toPath().toString());
+            classpath.append(ctx.getScratchDir("ejb").toString());
             classpath.append(File.pathSeparator);
 
             // add the ear lib libraries if it's ear
@@ -159,15 +159,15 @@ public abstract class   JavaEEDeployer<T extends Container, U extends Applicatio
     protected String getCommonClassPath() {
         StringBuilder sb = new StringBuilder();
 
-        File libDir = env.getLibPath();
-        String libDirPath = libDir.getAbsolutePath();
+        java.nio.file.Path libDir = env.getLibPath();
+        String libDirPath = libDir.toAbsolutePath().toString();
 
         // Append domain_root/lib/classes
         sb.append(libDirPath + File.separator + "classes");
         sb.append(File.pathSeparator);
 
         // Append domain_root/lib/[*.jar|*.zip]
-        String[] files = libDir.list();
+        String[] files = libDir.toFile().list();
         if (files != null) {
             for (int i=0; i<files.length; i++) {
                 if (files[i].endsWith(".jar") || files[i].endsWith(".zip")) {

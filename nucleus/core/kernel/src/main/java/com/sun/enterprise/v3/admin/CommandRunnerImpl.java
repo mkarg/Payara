@@ -93,6 +93,8 @@ import javax.security.auth.Subject;
 import jakarta.validation.*;
 import java.io.BufferedReader;
 import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.io.IOException;
 import java.io.StringReader;
 import java.lang.annotation.Annotation;
@@ -2094,7 +2096,7 @@ public class CommandRunnerImpl implements CommandRunner {
                 return;
             }
 
-            final File uniqueSubdirUnderApplications = chooseTempDirParent();
+            final Path uniqueSubdirUnderApplications = chooseTempDirParent();
             payloadFilesMgr = new PayloadFilesManager.Temp(
                     uniqueSubdirUnderApplications,
                     report,
@@ -2103,7 +2105,7 @@ public class CommandRunnerImpl implements CommandRunner {
             /*
              * Extract the files into the temp directory.
              */
-            final Map<File, Properties> payloadFiles =
+            final Map<Path, Properties> payloadFiles =
                     payloadFilesMgr.processPartsExtended(inboundPayload);
 
             /*
@@ -2111,28 +2113,31 @@ public class CommandRunnerImpl implements CommandRunner {
              * uploaded files.
              */
             optionNameToFileMap = new MultiMap<>();
-            for (Map.Entry<File, Properties> e : payloadFiles.entrySet()) {
+            for (Map.Entry<Path, Properties> e : payloadFiles.entrySet()) {
                 final String optionName = e.getValue().getProperty("data-request-name");
                 if (optionName != null) {
                     logger.finer("UploadedFilesManager: map " + optionName
                             + " to " + e.getKey());
-                    optionNameToFileMap.add(optionName, e.getKey());
+                    optionNameToFileMap.add(optionName, e.getKey().toFile());
                 }
             }
         }
 
-        private File chooseTempDirParent() throws IOException {
-            final File appRoot = new File(domain.getApplicationRoot());
+        private Path chooseTempDirParent() throws IOException {
+            final Path appRoot = Path.of(domain.getApplicationRoot());
 
             /*
              * Apparently during embedded runs the applications directory
              * might not be present already.  Create it if needed.
              */
-            if (!appRoot.isDirectory()) {
-                if (!appRoot.exists() && !appRoot.mkdirs()) {
+            if (!Files.isDirectory(appRoot) && !Files.exists(appRoot)) {
+                try {
+                    Files.createDirectories(appRoot);
+                }
+                catch (IOException e) {
                     throw new IOException(adminStrings.getLocalString("commandrunner.errCreDir",
                             "Could not create the directory {0}; no further information is available.",
-                            appRoot.getAbsolutePath()));
+                            appRoot.toAbsolutePath()));
                 }
             }
 

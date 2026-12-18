@@ -171,7 +171,7 @@ public class StaticRmiStubGenerator {
     public void ejbc(DeploymentContext deploymentCtx) throws Exception {
 
         // stubs dir for the current deployment
-        File stubsDir = deploymentCtx.getScratchDir("ejb");
+        File stubsDir = deploymentCtx.getScratchDir("ejb").toFile();
         String explodedDir = deploymentCtx.getSource().getURI().getSchemeSpecificPart();
 
         // deployment descriptor object representation

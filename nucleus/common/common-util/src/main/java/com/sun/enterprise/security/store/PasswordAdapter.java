@@ -43,7 +43,7 @@ package com.sun.enterprise.security.store;
 
 import com.sun.enterprise.util.SystemPropertyConstants;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -71,7 +71,7 @@ public final class PasswordAdapter {
     public static final String PASSWORD_ALIAS_KEYSTORE = "domain-passwords";
 
     private KeyStore    pwdStore;
-    private final File  keyFile;
+    private final Path keyFile;
     private char[]      masterPassword;
 
     private char[] getMasterPassword() {
@@ -79,7 +79,7 @@ public final class PasswordAdapter {
     }
 
     private static String getDefaultKeyFileName() {
-        return System.getProperty(SystemPropertyConstants.INSTANCE_ROOT_PROPERTY) + File.separator + "config" + File.separator + PASSWORD_ALIAS_KEYSTORE;
+        return Path.of(System.getProperty(SystemPropertyConstants.INSTANCE_ROOT_PROPERTY), "config", PASSWORD_ALIAS_KEYSTORE).toString();
     }
 
     /**
@@ -108,7 +108,7 @@ public final class PasswordAdapter {
     public PasswordAdapter(final String keyStoreFileName, final char[] masterPassword) 
             throws CertificateException, IOException, KeyStoreException, NoSuchAlgorithmException {
         
-        final File  keyStoreFile    = new File( keyStoreFileName );
+        final Path keyStoreFile     = Path.of( keyStoreFileName );
 
         this.pwdStore   = loadKeyStore( keyStoreFile, masterPassword);
 
@@ -128,14 +128,14 @@ public final class PasswordAdapter {
      * @exception KeyStoreException
      * @exception NoSuchAlgorithmException
      */
-    private static KeyStore loadKeyStore( final File keyStoreFile, final char[] masterPassword )
+    private static KeyStore loadKeyStore( final Path keyStoreFile, final char[] masterPassword )
             throws CertificateException, IOException, KeyStoreException, NoSuchAlgorithmException {
         
         final KeyStore keyStore = KeyStore.getInstance("JCEKS");
 
-        if (keyStoreFile.exists()) {
+        if (Files.exists(keyStoreFile)) {
             try ( // don't buffer keystore; it's tiny anyway
-                    InputStream input = Files.newInputStream(keyStoreFile.toPath())) {
+                    InputStream input = Files.newInputStream(keyStoreFile)) {
                 keyStore.load(input, masterPassword);
             }
         } else {
@@ -290,10 +290,10 @@ public final class PasswordAdapter {
      * @param file
      * @param masterPassword
      */
-    private static void writeKeyStoreToFile(final KeyStore keyStore, final File file, final char[] masterPassword)
+    private static void writeKeyStoreToFile(final KeyStore keyStore, final Path file, final char[] masterPassword)
             throws KeyStoreException, IOException, NoSuchAlgorithmException, CertificateException {
         
-        try (OutputStream out = Files.newOutputStream(file.toPath())) {
+        try (OutputStream out = Files.newOutputStream(file)) {
             keyStore.store(out, masterPassword);
         }
     }
@@ -314,11 +314,11 @@ public final class PasswordAdapter {
             throws KeyStoreException, IOException, NoSuchAlgorithmException,
             CertificateException, UnrecoverableKeyException {
 
-        File fileToSave = newFilePath == null ? keyFile : new File(newFilePath);
+        Path fileToSave = newFilePath == null ? keyFile : Path.of(newFilePath);
 
         // if the KeyStore exists, update it in a manner that doesn't destroy
         // the existing store if a failure occurs.
-        if (keyFile.exists()) {
+        if (Files.exists(keyFile)) {
             final KeyStore newKeyStore;
             if (Arrays.equals(masterPassword, this.masterPassword)) {
                 newKeyStore = this.pwdStore;
@@ -327,11 +327,12 @@ public final class PasswordAdapter {
             }
 
             // 'newKeyStore' is now complete; rename the old KeyStore, the write the new one in its place
-            final File saveOld = new File(keyFile.toString() + ".save");
+            final Path saveOld = keyFile.resolveSibling(keyFile.getFileName() + ".save");
 
-            if (!keyFile.renameTo(saveOld)) {
-                final String msg = "Can't rename " + keyFile + " to " + saveOld;
-                throw new IOException(msg);
+            try {
+                Files.move(keyFile, saveOld);
+            } catch (IOException e) {
+                throw new IOException("Can't rename " + keyFile + " to " + saveOld, e);
             }
 
             try {
@@ -342,8 +343,10 @@ public final class PasswordAdapter {
                 //debug( "KeyStore written successfully" );
             } catch (final Throwable t) {
                 try {
-                    if (!saveOld.renameTo(keyFile)) {
-                        throw new RuntimeException("Could not write new KeyStore, and cannot restore KeyStore to original state", t);
+                    try {
+                        Files.move(saveOld, keyFile);
+                    } catch (IOException e) {
+                        throw new RuntimeException("Could not write new KeyStore, and cannot restore KeyStore to original state", e);
                     }
                 } catch (final Throwable tt) {
                     /* best effort failed */
@@ -354,12 +357,9 @@ public final class PasswordAdapter {
             }
 
             try {
-                if (!saveOld.delete()) {
-                    throw new RuntimeException("Can't remove old KeyStore \"" + keyFile + "\"");
-                }
-
-            } catch (Throwable t) {
-                throw new RuntimeException("Can't remove old KeyStore \"" + keyFile + "\"", t);
+                Files.delete(saveOld);
+            } catch (IOException e) {
+                throw new RuntimeException("Can't remove old KeyStore \"" + keyFile + "\"", e);
             }
         } else {
             writeKeyStoreToFile(pwdStore, fileToSave, masterPassword);

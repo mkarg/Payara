@@ -63,7 +63,7 @@ public class RestoreManager extends BackupRestoreManager {
             boolean isConfigBackup = isAConfigBackup();
 
             checkDomainName();
-            ZipFile zf = new ZipFile(request.backupFile, tempRestoreDir);
+            ZipFile zf = new ZipFile(request.backupFile.toPath(), tempRestoreDir.toPath());
 
             zf.explode();
             sanityCheckExplodedFiles();

@@ -429,7 +429,7 @@ public class Util {
         if (!tempDir.mkdirs()) {
             throw new RuntimeException("Unable to create directories"); // i81n
         }
-        FileUtils.deleteOnExit(tempDir);
+        FileUtils.deleteOnExit(tempDir.toPath());
 
         return tempDir;
     }

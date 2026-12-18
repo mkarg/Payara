@@ -106,7 +106,7 @@ public class LocalInstanceCommandTest extends LocalInstanceCommand{
 
     static {
         String installDirPath = LocalInstanceCommandTest.class.getClassLoader().getResource("fake_gf_install_dir").getPath();
-        installDir = SmartFile.sanitize(new File(installDirPath));
+        installDir = SmartFile.sanitize(java.nio.file.Path.of(installDirPath)).toFile();
         nodeAgentsDir = new File(installDir, "nodes");
     }
 }

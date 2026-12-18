@@ -39,13 +39,13 @@
  */
 package com.sun.enterprise.util.io;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 /**
  * Thread implementation to delete files on JVM shutdown. This Thread is registered
@@ -63,13 +63,13 @@ public final class FileDeletionThread extends Thread {
     /**
      * Files to delete on JVM shutdown.
      */
-    private final Set<File> filesToDelete = new ConcurrentSkipListSet<>();
+    private final Set<Path> filesToDelete = new ConcurrentSkipListSet<>();
 
     /**
      * Mark file for deletion on JVM shutdown.
      * @param file file to delete on shutdown.
      */
-    public void add(File file) {
+    public void add(Path file) {
         if (file != null) {
             filesToDelete.add(file);
         }
@@ -78,12 +78,12 @@ public final class FileDeletionThread extends Thread {
     @Override
     public void run() {
         // map to keep track of failed deletion attempts
-        Map<File, Integer> deletionAttempts = new HashMap<>();
+        Map<Path, Integer> deletionAttempts = new HashMap<>();
         // to make sure files added during iteration are deleted in successive runs
         while (!filesToDelete.isEmpty()) {
-            Iterator<File> fileIterator = filesToDelete.iterator();
+            Iterator<Path> fileIterator = filesToDelete.iterator();
             while (fileIterator.hasNext()) {
-                final File fileToDelete = fileIterator.next();
+                final Path fileToDelete = fileIterator.next();
                 final boolean deletionSuccessful = delete(fileToDelete);
                 if (deletionSuccessful ||
                         deletionAttempts.compute(
@@ -99,16 +99,21 @@ public final class FileDeletionThread extends Thread {
         deletionAttempts.clear();
     }
 
-    private boolean delete(File file) {
-        if (file.exists()) {
-            try {
-                return Files.walk(file.toPath())
-                    .sorted(Comparator.reverseOrder())
-                    .map(Path::toFile)
-                    .filter(f -> !f.delete())
+    private boolean delete(Path file) {
+        if (Files.exists(file)) {
+            try (Stream<Path> paths = Files.walk(file)) {
+                return paths.sorted(Comparator.reverseOrder())
+                    .filter(path -> {
+                        try {
+                            Files.delete(path);
+                        } catch (IOException e) {
+                            return true;
+                        }
+                        return false;
+                    })
                     .count() == 0;
             } catch (IOException e) {
-                LOG.info("Cannot delete file "+file);
+                LOG.info("Cannot delete file " + file);
             }
         }
         return true;

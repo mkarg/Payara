@@ -46,6 +46,7 @@ package com.sun.enterprise.util.zip;
 
 import com.sun.enterprise.util.io.FileListerRelative;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -172,7 +173,7 @@ public class ZipWriter {
         try {
             // ambiguous overload of the 2 init methods if the first arg is plain null.
             init((OutputStream)null, dirName);
-            userOutFile = new File(outFileName);
+            userOutFile = Path.of(outFileName);
         }
         catch (Exception e) {
             throw new ZipFileException(e);
@@ -201,20 +202,20 @@ public class ZipWriter {
                 throw new IllegalArgumentException("null dirName");
 
             //make sure it's really a directory
-            File f = new File(dirName);
+            Path f = Path.of(dirName);
 
-            if (!f.exists())
+            if (!Files.exists(f))
                 throw new ZipFileException("directory (" + dirName + ") doesn't exist");
 
-            if (!f.isDirectory())
+            if (!Files.isDirectory(f))
                 throw new ZipFileException(dirName + " is not a directory");
 
             // change the filename to be full-path & UNIX style
             try {
-                dirName = f.getCanonicalPath();
+                dirName = f.toRealPath().toString();
             }
             catch (IOException e) {
-                dirName = f.getAbsolutePath();
+                dirName = f.toAbsolutePath().toString();
             }
 
             dirName = dirName.replace('\\', '/');    // all UNIX-style filenames...
@@ -289,7 +290,7 @@ public class ZipWriter {
 
         zipStream.putNextEntry(ze);
         if (!item.name.endsWith("/")) {
-            InputStream in = Files.newInputStream(item.file.toPath());
+            InputStream in = Files.newInputStream(item.file);
 
             try {
                 totalBytes = in.transferTo(zipStream);
@@ -312,7 +313,7 @@ public class ZipWriter {
     private void createItemList(String[] files) throws ZipFileException {
         try {
             if (files == null) {
-                FileListerRelative lister = new FileListerRelative(new File(dirName));
+                FileListerRelative lister = new FileListerRelative(Path.of(dirName));
                 files = lister.getFiles();
             }
 
@@ -322,11 +323,11 @@ public class ZipWriter {
             items = new ZipItem[files.length];
 
             for (int i = 0; i < files.length; i++) {
-                File f = new File(dirName + files[i]);
+                Path f = Path.of(dirName + files[i]);
                 items[i] = new ZipItem(f, files[i].replace('\\', '/'));    // just in case...
 
                 // bnevins -- add a trailing "/" to empty directories
-                if (f.isDirectory())
+                if (Files.isDirectory(f))
                     items[i].name += "/";
             }
         }
@@ -368,13 +369,13 @@ public class ZipWriter {
         if(userStream != null)
             zipStream = new ZipOutputStream(userStream);
         else
-            zipStream = new ZipOutputStream(Files.newOutputStream(userOutFile.toPath()));
+            zipStream = new ZipOutputStream(Files.newOutputStream(userOutFile));
     }
     /////////////////////////////////////////////////////////////////////////////////////////
     //private                    String            zipFilename        = null;
     private String dirName = null;
     private OutputStream userStream;
-    private File userOutFile;
+    private Path userOutFile;
     private ZipOutputStream zipStream;
     private ZipItem[] items = null;
 

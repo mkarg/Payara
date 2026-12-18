@@ -787,7 +787,7 @@ public final class PEAccessLogValve
                 dir = new File(logRoot, accessLog);
             } else {
                 ServerEnvironment env = services.getService(ServerEnvironment.class);
-                dir = new File(env.getInstanceRoot(), accessLog);
+                dir = new File(env.getInstanceRoot().toFile(), accessLog);
             }
         }
 

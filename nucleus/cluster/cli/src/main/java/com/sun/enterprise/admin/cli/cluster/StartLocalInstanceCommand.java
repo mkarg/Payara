@@ -66,6 +66,8 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.logging.Level.FINE;
 import static java.util.logging.Level.FINER;
 import static org.glassfish.api.admin.RuntimeType.DAS;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /**
  * Start a local server instance.
@@ -130,7 +132,7 @@ public class StartLocalInstanceCommand extends SynchronizeInstanceCommand implem
     }
 
     @Override
-    protected boolean mkdirs(File f) {
+    protected boolean mkdirs(Path f) {
         // We definitely do NOT want dirs created for this instance if
         // they don't exist!
         return false;
@@ -140,7 +142,7 @@ public class StartLocalInstanceCommand extends SynchronizeInstanceCommand implem
     protected void validate() throws CommandException {
         super.validate();
 
-        if (!getServerDirs().getServerDir().isDirectory()) {
+        if (!Files.isDirectory(getServerDirs().getServerDir())) {
             throw new CommandException(Strings.get("Instance.noSuchInstance"));
         }
 
@@ -159,8 +161,8 @@ public class StartLocalInstanceCommand extends SynchronizeInstanceCommand implem
             logger.info(Strings.get("Instance.nosync"));
         } else {
             if (!synchronizeInstance()) {
-                File domainXml = new File(new File(instanceDir, "config"), "domain.xml");
-                if (!domainXml.exists()) {
+                java.nio.file.Path domainXml = instanceDir.resolve("config").resolve("domain.xml");
+                if (!java.nio.file.Files.exists(domainXml)) {
                     logger.info(Strings.get("Instance.nodomainxml"));
                     return ERROR;
                 }

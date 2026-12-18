@@ -119,7 +119,7 @@ public class AddLibraryCommand implements AdminCommand {
         final ActionReport report = context.getActionReport();
         final Logger logger = Logger.getLogger("org.glassfish.deployment.admin");
 
-        File libDir = env.getLibPath();
+        File libDir = env.getLibPath().toFile();
 
         if (type.equals("app")) {
             libDir = new File(libDir, "applibs");

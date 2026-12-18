@@ -44,7 +44,7 @@ package com.sun.enterprise.security.store;
 import com.sun.enterprise.util.CULoggerInfo;
 import com.sun.enterprise.util.SystemPropertyConstants;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
@@ -69,17 +69,17 @@ import java.util.logging.Logger;
 public class AsadminTruststore {
     private static final String ASADMIN_TRUSTSTORE = "truststore";
     private KeyStore keyStore = null;
-    private File keyFile = null;        
+    private Path keyFile = null;        
     private char[] password = null;
     private static final Logger LOGGER = CULoggerInfo.getLogger();
       
-    public static File getAsadminTruststore()
+    public static Path getAsadminTruststore()
     {
         String location = System.getProperty(SystemPropertyConstants.CLIENT_TRUSTSTORE_PROPERTY);
         if (location == null) {
-            return new File(AsadminSecurityUtil.getDefaultClientDir(), ASADMIN_TRUSTSTORE);
+            return AsadminSecurityUtil.getDefaultClientDir().resolve(ASADMIN_TRUSTSTORE);
         } else {
-            return new File(location);
+            return Path.of(location);
         }
     }
 
@@ -101,7 +101,7 @@ public class AsadminTruststore {
         init(getAsadminTruststore(), password);
     }
     
-    private void init(File keyfile, final char[] password)
+    private void init(Path keyfile, final char[] password)
         throws CertificateException, IOException,
         KeyStoreException, NoSuchAlgorithmException 
     {
@@ -109,8 +109,8 @@ public class AsadminTruststore {
         this.keyStore = KeyStore.getInstance("JKS"); 
         this.password = password;
         BufferedInputStream bInput = null;        
-        if (keyFile.exists()) {
-            bInput = new BufferedInputStream(Files.newInputStream(keyFile.toPath()));
+        if (Files.exists(keyFile)) {
+            bInput = new BufferedInputStream(Files.newInputStream(keyFile));
         }
         try {            
             //load must be called with null to initialize an empty keystore
@@ -141,15 +141,15 @@ public class AsadminTruststore {
         keyStore.setCertificateEntry(alias, cert);
         
         // PAYARA-496 Check if the keystore exists, and can be written to
-        if (!keyFile.exists() || keyFile.canWrite()) {
+        if (!Files.exists(keyFile) || Files.isWritable(keyFile)) {
             writeStore();            
         } else {
-            LOGGER.log(Level.INFO, CULoggerInfo.exceptionWritingToAsadminTruststore, keyFile.getAbsolutePath());
+            LOGGER.log(Level.INFO, CULoggerInfo.exceptionWritingToAsadminTruststore, keyFile.toAbsolutePath());
         }
     }
     
     public void writeStore() throws KeyStoreException, IOException, NoSuchAlgorithmException, CertificateException {
-        try (BufferedOutputStream boutput = new BufferedOutputStream(Files.newOutputStream(keyFile.toPath()))) {
+        try (BufferedOutputStream boutput = new BufferedOutputStream(Files.newOutputStream(keyFile))) {
              this.keyStore.store(boutput, password);
          }
     }    

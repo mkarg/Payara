@@ -72,6 +72,8 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.*;
 import java.util.List;
 import java.util.Locale;
@@ -109,7 +111,7 @@ public class RemoteCommand extends CLICommand {
         private static final String JSESSIONID  = "JSESSIONID";
         private static final String COOKIE_HEADER  = "Cookie";
         private CookieManager cookieManager = null;
-        private File sessionCache = null;
+        private Path sessionCache = null;
 
         /**
          * Construct a new remote command object.  The command and arguments
@@ -130,8 +132,8 @@ public class RemoteCommand extends CLICommand {
             sessionFilePath.append(port).append(File.separator);
             sessionFilePath.append("session");
 
-            sessionCache = new File(AsadminSecurityUtil.getDefaultClientDir(),
-                    sessionFilePath.toString());
+            sessionCache = AsadminSecurityUtil.getDefaultClientDir()
+                    .resolve(sessionFilePath.toString());
         }
 
         @Override
@@ -277,7 +279,13 @@ public class RemoteCommand extends CLICommand {
         private void addCookieHeaders(final URLConnection urlConnection) {
 
             // Get the last modified time of the session cache file.
-            long modifiedTime = sessionCache.lastModified();
+            long modifiedTime = 0;
+            try {
+                modifiedTime = Files.getLastModifiedTime(sessionCache).toMillis();
+            }
+            catch (IOException e) {
+                // treated as no session file
+            }
             if (modifiedTime == 0) {
                 // No session file so no cookies to add.
                 return;
@@ -304,7 +312,7 @@ public class RemoteCommand extends CLICommand {
 
             if (isSessionCookieExpired(cookieManager, modifiedTime)) {
                 logger.log(Level.FINER, "Cookie session file has expired.");
-                if (!sessionCache.delete()) {
+                if (!deleteQuietly(sessionCache)) {
                     logger.finer("Unable to delete session file.");
                 }
                 return;
@@ -375,7 +383,7 @@ public class RemoteCommand extends CLICommand {
             }
 
             // Get the last modified time of the session cache file.
-            if (sessionCache.lastModified() == 0) {
+            if (!Files.exists(sessionCache)) {
                 // No file, if we have cookies we need to save them.
                 if (cookieManager == null) {
                     cookieManager = new CookieManager(
@@ -950,5 +958,15 @@ public class RemoteCommand extends CLICommand {
         File modulesDir = new File(installDir, "modules");
         moduleClassLoader = new DirectoryClassLoader(modulesDir, CLICommand.class.getClassLoader());
         return moduleClassLoader;
+    }
+
+    private static boolean deleteQuietly(Path file) {
+        try {
+            Files.delete(file);
+            return true;
+        }
+        catch (IOException e) {
+            return false;
+        }
     }
 }

@@ -43,6 +43,7 @@ package com.sun.enterprise.config.serverbeans;
 
 import java.beans.PropertyVetoException;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.logging.Logger;
 import java.util.logging.Level;
@@ -318,13 +319,13 @@ public interface Application extends ApplicationName, ApplicationDeploymentTime,
     boolean containsSnifferType(String snifferType);
 
     @DuckTyped
-    void recordFileLocations(File app, File plan);
+    void recordFileLocations(Path app, Path plan);
 
     @DuckTyped
-    File application();
+    Path application();
 
     @DuckTyped
-    File deploymentPlan();
+    Path deploymentPlan();
 
     @DuckTyped
     String archiveType();
@@ -469,20 +470,20 @@ public interface Application extends ApplicationName, ApplicationDeploymentTime,
             return false;
         }
 
-        public static File application(final Application instance) {
+        public static Path application(final Application instance) {
             return fileForProp(instance, APP_LOCATION_PROP_NAME);
 
         }
 
-        public static File deploymentPlan(final Application instance) {
+        public static Path deploymentPlan(final Application instance) {
             return fileForProp(instance, DEPLOYMENT_PLAN_LOCATION_PROP_NAME);
         }
 
-        public static File altDD(final Application instance) {
+        public static Path altDD(final Application instance) {
             return fileForProp(instance, ALT_DD_LOCATION_PROP_NAME);
         }
 
-        public static File runtimeAltDD(final Application instance) {
+        public static Path runtimeAltDD(final Application instance) {
             return fileForProp(instance, RUNTIME_ALT_DD_LOCATION_PROP_NAME);
         }
 
@@ -495,11 +496,11 @@ public interface Application extends ApplicationName, ApplicationDeploymentTime,
             return null;
         }
 
-        private static File fileForProp(final Application instance,
+        private static Path fileForProp(final Application instance,
                 final String propName) {
             for (Property p : instance.getProperty()) {
                 if (p.getName().equals(propName)) {
-                    return new File(URI.create(p.getValue()));
+                    return Path.of(URI.create(p.getValue()));
                 }
             }
             return null;

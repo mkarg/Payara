@@ -159,7 +159,7 @@ public class BasePermissionsProcessor {
         revisedPermissions.add(rootPerm);
 
         if (context.getScratchDir("ejb") != null) {
-            String ejbTmpDir = context.getScratchDir("ejb").toURI().toURL().toString();
+            String ejbTmpDir = context.getScratchDir("ejb").toFile().toURI().toURL().toString();
             Permission ejbDirPerm = new FilePermission(ejbTmpDir, actions);
             revisedPermissions.add(ejbDirPerm);
             Permission ejbPerm = new FilePermission(ejbTmpDir + File.separator + "-", actions);
@@ -167,7 +167,7 @@ public class BasePermissionsProcessor {
         }
 
         if (context.getScratchDir("jsp") != null) {
-            String jspdir = context.getScratchDir("jsp").toURI().toURL().toString();
+            String jspdir = context.getScratchDir("jsp").toFile().toURI().toURL().toString();
             Permission jpsDirPerm = new FilePermission(jspdir, actions);
             revisedPermissions.add(jpsDirPerm);
             Permission jpsPerm = new FilePermission(jspdir + File.separator + "-", actions);
@@ -184,7 +184,7 @@ public class BasePermissionsProcessor {
         String actions = filePermission.getActions();
 
         if (context.getScratchDir("jsp") != null) {
-            String jspdir = context.getScratchDir("jsp").toURI().toURL().toString();
+            String jspdir = context.getScratchDir("jsp").toFile().toURI().toURL().toString();
             Permission jspDirPerm = new FilePermission(jspdir, actions);
             revisedPermissions.add(jspDirPerm);
             Permission jspPermission = new FilePermission(jspdir + File.separator + "-", actions);

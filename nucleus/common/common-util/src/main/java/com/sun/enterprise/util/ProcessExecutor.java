@@ -48,6 +48,7 @@ import com.sun.enterprise.util.io.FileUtils;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -63,11 +64,11 @@ public class ProcessExecutor {
     private static final String NEWLINE = System.lineSeparator();
     private long mTimeoutMilliseconds = 0;
     protected String[] mCmdStrings = null;
-    protected File mOutFile = null;
-    protected File mErrFile = null;
+    protected Path mOutFile = null;
+    protected Path mErrFile = null;
     private OutputStream mOutStream = null;
     private OutputStream mErrStream = null;
-    private File mWorkingDir = null; //working directory
+    private Path mWorkingDir = null; //working directory
     private String[] mEnv = null; //environment
     private String[] mInputLines = null; // strings to set in process's InputStream (like from redirection)
     private int mExitValue = -1;
@@ -113,7 +114,7 @@ public class ProcessExecutor {
      * destroyed.
      */
     public ProcessExecutor(String[] cmd, long timeoutSeconds, String[] inputLines,
-            String[] env, File workingDir) {
+            String[] env, Path workingDir) {
         mCmdStrings = cmd;
         mInputLines = inputLines;
         mEnv = env;
@@ -174,9 +175,9 @@ public class ProcessExecutor {
 
     private void init() throws ExecException {
         try {
-            mOutFile = File.createTempFile("stdout", null);
+            mOutFile = Files.createTempFile("stdout", null);
             FileUtils.deleteOnExit(mOutFile);
-            mErrFile = File.createTempFile("stderr", null);
+            mErrFile = Files.createTempFile("stderr", null);
             FileUtils.deleteOnExit(mErrFile);
         }
         catch (IllegalArgumentException iae) {
@@ -276,7 +277,7 @@ public class ProcessExecutor {
                 }
             }
 
-            mSubProcess = Runtime.getRuntime().exec(mCmdStrings, mEnv, mWorkingDir);
+            mSubProcess = Runtime.getRuntime().exec(mCmdStrings, mEnv, mWorkingDir.toFile());
             if (mInputLines != null)
                 addInputLinesToProcessInput(mSubProcess);
             if (!bReturnOutputLines)
@@ -394,7 +395,7 @@ public class ProcessExecutor {
             // Redirect stderr for verbose mode
             out = mVerboseMode
                 ? System.err
-                : Files.newOutputStream(mOutFile.toPath());
+                : Files.newOutputStream(mOutFile);
             new FlusherThread(in, out).start();
         }
         catch (Exception e) {
@@ -410,7 +411,7 @@ public class ProcessExecutor {
             // Redirect stderr for verbose mode
             out = mVerboseMode
                 ? System.err
-                : Files.newOutputStream(mErrFile.toPath());
+                : Files.newOutputStream(mErrFile);
             new FlusherThread(in, out).start();
         }
         catch (Exception e) {
@@ -438,9 +439,9 @@ public class ProcessExecutor {
      *
      * @param file the file to read
      */
-    protected String getFileBuffer(File file) {
+    protected String getFileBuffer(Path file) {
         final StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = Files.newBufferedReader(file.toPath())) {
+        try (BufferedReader reader = Files.newBufferedReader(file)) {
             String line;
             while ((line = reader.readLine()) != null) {
                 sb.append(line);
@@ -453,7 +454,7 @@ public class ProcessExecutor {
         return sb.toString();
     }
 
-    protected String getLatestOutput(final File f) {
+    protected String getLatestOutput(final Path f) {
         return (new RAFileReader(f).readLastBytesAsString());
     }
 
@@ -467,8 +468,8 @@ public class ProcessExecutor {
     private boolean debug() {
         final String td = System.getProperty("java.io.tmpdir");
         final String n = "as_debug_process_executor"; // a debug hook
-        final File f = new File(td, n);
-        return (f.exists());
+        final Path f = Path.of(td, n);
+        return (Files.exists(f));
     }
 
     private String a2s(String[] strings) {
@@ -487,24 +488,28 @@ public class ProcessExecutor {
      * I added this method to solve a FindBugs low-level issue about ignoring the
      * return value.
      */
-    private static void delete(File f) {
-        if(f != null && !f.delete()) {
-            FileUtils.deleteOnExit(f);
+    private static void delete(Path f) {
+        if(f != null) {
+            try {
+                Files.delete(f);
+            } catch (IOException e) {
+                FileUtils.deleteOnExit(f);
+            }
         }
     }
 
     private static class RAFileReader {
-        final File file;
+        final Path file;
         final static int LAST_BYTES = 16384;
         final static String RMODE = "r"; //read
 
-        RAFileReader(final File file) {
+        RAFileReader(final Path file) {
             this.file = file;
         }
 
         String readLastBytesAsString() {
             final int n = getNumberOfBytes(LAST_BYTES);
-            final long ln = file.length(); //if SecurityManager is not present, this is safe.
+            final long ln = sizeOf(file);
             if (ln == 0)
                 return ""; //nothing to read, file may not exist, is protected, is a directory etc.
             assert (n <= ln) : ("Asked to read number of bytes more than size of file");
@@ -514,7 +519,7 @@ public class ProcessExecutor {
 
         private String readWithoutCheck(final long seekPos) {
             final StringBuilder sb = new StringBuilder();
-            try (RandomAccessFile rf = new RandomAccessFile(file, RMODE)) {
+            try (RandomAccessFile rf = new RandomAccessFile(file.toString(), RMODE)) {
                 rf.seek(seekPos);
                 String tmp = rf.readLine();
                 while (tmp != null) {
@@ -528,8 +533,17 @@ public class ProcessExecutor {
         }
 
         private int getNumberOfBytes(final int max) {
-            final long ln = file.length();
+            final long ln = sizeOf(file);
             return (max >= ln ? (int) ln : max);
+        }
+
+        private static long sizeOf(final Path file) {
+            try {
+                return Files.size(file);
+            }
+            catch (IOException e) {
+                return 0;
+            }
         }
     }
 

@@ -110,7 +110,7 @@ public class Jps {
             if (ProcessUtils.jpsExe == null) {
                 return;
             }
-            ProcessManager pm = new ProcessManager(ProcessUtils.jpsExe.getPath(), "-l");
+            ProcessManager pm = new ProcessManager(ProcessUtils.jpsExe.toString(), "-l");
             pm.setEcho(false);
             pm.execute();
             String jpsOutput = pm.getStdout();

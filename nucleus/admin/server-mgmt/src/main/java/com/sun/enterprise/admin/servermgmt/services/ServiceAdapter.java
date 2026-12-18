@@ -45,6 +45,7 @@ import com.sun.enterprise.util.OS;
 import com.sun.enterprise.util.StringUtils;
 import com.sun.enterprise.util.io.ServerDirs;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.*;
 import java.util.*;
 import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
@@ -107,7 +108,7 @@ public abstract class ServiceAdapter implements Service {
     ////////////////   pkg-private     ///////////////////////////////////////
     //////////////////////////////////////////////////////////////////////////
     void initialize() {
-        final String parentPath = info.serverDirs.getServerParentDir().getPath();
+        final String parentPath = info.serverDirs.getServerParentDir().toString();
         final String serverName = info.serverDirs.getServerName();
         setAsadminCredentials();
 
@@ -131,7 +132,7 @@ public abstract class ServiceAdapter implements Service {
         else
             getTokenMap().put(SERVICE_NAME_TN, info.smfFullServiceName);
 
-        getTokenMap().put(AS_ADMIN_PATH_TN, info.asadminScript.getPath().replace('\\', '/'));
+        getTokenMap().put(AS_ADMIN_PATH_TN, info.asadminScript.toString().replace('\\', '/'));
         getTokenMap().put(DATE_CREATED_TN, info.date.toString());
         getTokenMap().put(SERVICE_TYPE_TN, info.type.toString());
         getTokenMap().put(CREDENTIALS_TN, getCredentials());
@@ -154,7 +155,7 @@ public abstract class ServiceAdapter implements Service {
         if (StringUtils.ok(user))
             sb.append(" --user ").append(user);
 
-        sb.append(" --passwordfile ").append(info.passwordFile.getPath()).append(" ");
+        sb.append(" --passwordfile ").append(info.passwordFile.toString()).append(" ");
 
         return sb.toString();
     }
@@ -187,10 +188,10 @@ public abstract class ServiceAdapter implements Service {
 
         // But if they DID specify it -- it must be kosher...
 
-        if (!info.passwordFile.isFile())
+        if (!Files.isRegularFile(info.passwordFile))
             throw new IllegalArgumentException(Strings.get("windows.services.passwordFileNotA", info.passwordFile));
 
-        if (!info.passwordFile.canRead())
+        if (!Files.isReadable(info.passwordFile))
             throw new IllegalArgumentException(Strings.get("windows.services.passwordFileNotReadable", info.passwordFile));
 
         Properties p = getProperties(info.passwordFile);
@@ -213,11 +214,11 @@ public abstract class ServiceAdapter implements Service {
             info.setAppServerUser(p.getProperty("AS_ADMIN_USER"));
     }
 
-    private Properties getProperties(File f) {
+    private Properties getProperties(Path f) {
         BufferedInputStream bis = null;
 
         try {
-            bis = new BufferedInputStream(Files.newInputStream(f.toPath()));
+            bis = new BufferedInputStream(Files.newInputStream(f));
             final Properties p = new Properties();
             p.load(bis);
             return p;

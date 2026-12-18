@@ -1354,7 +1354,7 @@ public class PersistentEJBTimerService extends NonPersistentEJBTimerService {
 
         File root = _ejbContainerUtil.getServerContext().getInstallRoot();
 
-        File rootScratchDir = _ejbContainerUtil.getServerEnvironment().getApplicationStubPath();
+        File rootScratchDir = _ejbContainerUtil.getServerEnvironment().getApplicationStubPath().toFile();
         File appScratchFile = new File(rootScratchDir, TIMER_SERVICE_APP_NAME);
 
         // Remember the value before the file is created during deploy

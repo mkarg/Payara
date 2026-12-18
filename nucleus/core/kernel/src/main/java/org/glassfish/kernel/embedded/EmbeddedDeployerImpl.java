@@ -47,6 +47,7 @@ import com.sun.enterprise.util.io.FileUtils;
 import com.sun.enterprise.admin.report.PlainTextActionReporter;
 import java.beans.PropertyVetoException;
 import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.util.*;
 import java.util.logging.Level;
@@ -107,13 +108,13 @@ public class EmbeddedDeployerImpl implements EmbeddedDeployer {
     final static Logger logger = KernelLoggerInfo.getLogger();
 
     @Override
-    public File getApplicationsDir() {
+    public Path getApplicationsDir() {
         return env.getApplicationRepositoryPath();
     }
 
     @Override
-    public File getAutoDeployDir() {
-        return new File(env.getInstanceRoot(), config.getAutodeployDir());
+    public Path getAutoDeployDir() {
+        return env.getInstanceRoot().resolve(config.getAutodeployDir());
     }
 
     @Override

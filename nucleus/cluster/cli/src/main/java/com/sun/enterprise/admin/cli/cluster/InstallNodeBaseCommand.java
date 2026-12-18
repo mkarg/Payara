@@ -60,6 +60,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
+import java.nio.file.Path;
 
 /**
  * @author Rajiv Mordani
@@ -114,7 +115,7 @@ abstract class InstallNodeBaseCommand extends NativeRemoteCommandsBase {
         } finally {
             if (!save && delete) {
                 if (zipFile != null && !zipFile.delete()) {
-                    FileUtils.deleteOnExit(zipFile);
+                    FileUtils.deleteOnExit(zipFile.toPath());
                 }
             }
         }
@@ -137,7 +138,7 @@ abstract class InstallNodeBaseCommand extends NativeRemoteCommandsBase {
 
     private File createZipFileIfNeeded(ArrayList<String> binDirFiles) throws IOException, ZipFileException {
         String baseRootValue = getSystemProperty(SystemPropertyConstants.PRODUCT_ROOT_PROPERTY);
-        File installRoot = new File(baseRootValue);
+        Path installRoot = Path.of(baseRootValue);
 
         File zipFileLocation;
         File glassFishZipFile;

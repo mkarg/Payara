@@ -69,6 +69,9 @@ import org.glassfish.api.admin.CommandValidationException;
 import org.glassfish.hk2.api.PerLookup;
 import org.glassfish.security.common.FileProtectionUtility;
 import org.jvnet.hk2.annotations.Service;
+import java.util.stream.Stream;
+import java.util.stream.Collectors;
+import java.nio.file.Path;
 
 /**
  * The change-master-password command for a node. It takes in a nodeDir and node
@@ -97,7 +100,7 @@ public class ChangeNodeMasterPasswordCommand extends LocalInstanceCommand {
     @Param(name = "masterpasswordlocation", optional = true)
     private String mpLocation;
 
-    protected File selectedNodeDir;
+    protected Path selectedNodeDir;
 
     private String newPassword;
 
@@ -105,7 +108,7 @@ public class ChangeNodeMasterPasswordCommand extends LocalInstanceCommand {
     protected void inject() throws CommandException {
         super.inject();
 
-        selectedNodeDir = new File(nodeDir, passwordNode);
+        selectedNodeDir = Path.of(nodeDir, passwordNode);
     }
 
     @Override
@@ -117,14 +120,14 @@ public class ChangeNodeMasterPasswordCommand extends LocalInstanceCommand {
         }
 
         // Check node exists
-        if (!selectedNodeDir.isDirectory() || !getServerDirs().getAgentDir().exists()) {
+        if (!Files.isDirectory(selectedNodeDir) || !Files.exists(getServerDirs().getAgentDir())) {
             throw new CommandException(STRINGS.get("bad.node.dir", selectedNodeDir));
         }
 
         // Check instances aren't running
-        for (File instanceDir : getInstanceDirectories()) {
+        for (Path instanceDir : getInstanceDirectories()) {
             if (isRunning(instanceDir)) {
-                throw new CommandException(STRINGS.get("instance.is.running", instanceDir.getName()));
+                throw new CommandException(STRINGS.get("instance.is.running", instanceDir.getFileName().toString()));
             }
         }
 
@@ -158,51 +161,54 @@ public class ChangeNodeMasterPasswordCommand extends LocalInstanceCommand {
     @Override
     protected int executeCommand() throws CommandException {
         if (mpLocation != null) {
-            File potentialFolder = new File(mpLocation);
-            if (potentialFolder.isDirectory()) {
-                mpLocation = new File(potentialFolder, MASTERPASSWORD_FILE).getAbsolutePath();
+            Path potentialFolder = Path.of(mpLocation);
+            if (Files.isDirectory(potentialFolder)) {
+                mpLocation = potentialFolder.resolve(MASTERPASSWORD_FILE).toAbsolutePath().toString();
             }
         }
 
         // Find the master password file
-        File mpLocationFile = new File(this.getServerDirs().getAgentDir(), MASTERPASSWORD_LOCATION_FILE);
-        File oldPasswordFile;
+        Path mpLocationFile = this.getServerDirs().getAgentDir().resolve(MASTERPASSWORD_LOCATION_FILE);
+        Path oldPasswordFile;
         String newPasswordLocation = mpLocation == null ?
-            new File(this.getServerDirs().getAgentDir(), MASTERPASSWORD_FILE).getAbsolutePath() :
+            this.getServerDirs().getAgentDir().resolve(MASTERPASSWORD_FILE).toAbsolutePath().toString() :
             mpLocation;
 
-        if (mpLocationFile.canRead()) {
+        if (Files.isReadable(mpLocationFile)) {
             try {
-                String mpPath = Files.readString(mpLocationFile.toPath(), StandardCharsets.UTF_8);
-                oldPasswordFile = new File(mpPath);
+                String mpPath = Files.readString(mpLocationFile, StandardCharsets.UTF_8);
+                oldPasswordFile = Path.of(mpPath);
             } catch (IOException e) {
                 Logger.getAnonymousLogger().log(Level.WARNING,
                     "Failed to read master-password-location file due error: " + e);
-                oldPasswordFile = new File(this.getServerDirs().getAgentDir(), MASTERPASSWORD_FILE);
+                oldPasswordFile = this.getServerDirs().getAgentDir().resolve(MASTERPASSWORD_FILE);
             }
         } else {
-            oldPasswordFile = new File(this.getServerDirs().getAgentDir(), MASTERPASSWORD_FILE);
+            oldPasswordFile = this.getServerDirs().getAgentDir().resolve(MASTERPASSWORD_FILE);
         }
 
         try {
             // Write the master password location if applicable
             if (mpLocation != null) {
                 try {
-                    Files.writeString(mpLocationFile.toPath(), mpLocation);
+                    Files.writeString(mpLocationFile, mpLocation);
                 } catch (Exception e) {
                     throw new CommandException(STRINGS.get("masterPasswordFileLocationNotSaved"), e);
                 }
-            } else if (mpLocationFile.exists()) {
-                if (!mpLocationFile.delete()) {
+            } else if (Files.exists(mpLocationFile)) {
+                try {
+                    Files.delete(mpLocationFile);
+                }
+                catch (IOException ioex) {
                     throw new CommandException(STRINGS.get("masterPasswordFileLocationNotDeleted"));
                 }
             }
 
             // Write the master password file
-            PasswordAdapter p = new PasswordAdapter(oldPasswordFile.getAbsolutePath(), MASTERPASSWORD_FILE.toCharArray());
+            PasswordAdapter p = new PasswordAdapter(oldPasswordFile.toAbsolutePath().toString(), MASTERPASSWORD_FILE.toCharArray());
             p.setPasswordForAlias(MASTERPASSWORD_FILE, newPassword.getBytes(StandardCharsets.UTF_8), newPasswordLocation);
 
-            File newMpFile = mpLocation == null ? oldPasswordFile : new File(mpLocation);
+            Path newMpFile = mpLocation == null ? oldPasswordFile : Path.of(mpLocation);
             FileProtectionUtility.chmod0600(newMpFile);
             return 0;
         } catch (Exception ex) {
@@ -274,29 +280,35 @@ public class ChangeNodeMasterPasswordCommand extends LocalInstanceCommand {
      * @return The list of instances for the selected node
      * @throws CommandException if there are no instances
      */
-    private List<File> getInstanceDirectories() throws CommandException {
+    private List<Path> getInstanceDirectories() throws CommandException {
 
-        File[] instanceDirectories = selectedNodeDir.listFiles(f -> f.isDirectory() && !f.getName().equals("agent"));
+        List<Path> instanceDirectories;
+        try (Stream<Path> entries = Files.list(selectedNodeDir)) {
+            instanceDirectories = entries.filter(f -> Files.isDirectory(f) && !f.getFileName().toString().equals("agent")).collect(Collectors.toList());
+        }
+        catch (IOException ioex) {
+            instanceDirectories = null;
+        }
 
-        if (instanceDirectories == null || instanceDirectories.length == 0) {
+        if (instanceDirectories == null || instanceDirectories.isEmpty()) {
             throw new CommandException(STRINGS.get("Instance.noInstanceDirs", selectedNodeDir));
         }
 
-        return asList(instanceDirectories);
+        return instanceDirectories;
     }
 
     /**
      * @param instanceDir the directory of the instance to check
      * @return if the instance is currently running
      */
-    private boolean isRunning(File instanceDir) throws CommandException {
+    private boolean isRunning(Path instanceDir) throws CommandException {
         try {
-            File configDir = new File(instanceDir, "config");
-            File domainXml = new File(configDir, "domain.xml");
-            if (!domainXml.exists()) {
+            Path configDir = instanceDir.resolve("config");
+            Path domainXml = configDir.resolve("domain.xml");
+            if (!Files.exists(domainXml)) {
                 return false;
             }
-            MiniXmlParser parser = new MiniXmlParser(domainXml, instanceDir.getName());
+            MiniXmlParser parser = new MiniXmlParser(domainXml, instanceDir.getFileName().toString());
             List<HostAndPort> addrSet = parser.getAdminAddresses();
             if (addrSet.isEmpty()) {
                 throw new CommandException(STRINGS.get("NoAdminPort"));

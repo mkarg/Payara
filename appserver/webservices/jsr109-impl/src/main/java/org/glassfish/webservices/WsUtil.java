@@ -634,7 +634,7 @@ public class WsUtil {
                                             WebServiceContractImpl wscImpl  = WebServiceContractImpl.getInstance();
                                             ServerEnvironment se = wscImpl.getServerEnvironment();
 
-                                            File appFile = new File(se.getApplicationRepositoryPath(),serviceRef.getBundleDescriptor().getApplication().getAppName());
+                                            File appFile = new File(se.getApplicationRepositoryPath().toFile(),serviceRef.getBundleDescriptor().getApplication().getAppName());
                                             if (appFile.exists()) {
                                                 File wsdlFile = new File(appFile, serviceRef.getWsdlFileUri());
                                                 retVal = wsdlFile.toURI().toURL();

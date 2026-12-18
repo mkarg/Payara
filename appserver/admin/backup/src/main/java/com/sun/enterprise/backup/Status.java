@@ -151,7 +151,7 @@ class Status {
     void delete() {
         if(statusFile != null && !statusFile.delete()) {
             // TBD warning message
-            FileUtils.deleteOnExit(statusFile);
+            FileUtils.deleteOnExit(statusFile.toPath());
         }
     }
 

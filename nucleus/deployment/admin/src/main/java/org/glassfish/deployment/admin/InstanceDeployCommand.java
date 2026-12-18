@@ -41,6 +41,7 @@
 
 package org.glassfish.deployment.admin;
 
+import java.nio.file.Path;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -199,7 +200,7 @@ public class InstanceDeployCommand extends InstanceDeployCommandParameters
 
             // clean up any left over repository files
             if ( ! keepreposdir.booleanValue()) {
-                FileUtils.whack(new File(env.getApplicationRepositoryPath(), VersioningUtils.getRepositoryName(name)));
+                FileUtils.whack(new File(env.getApplicationRepositoryPath().toFile(), VersioningUtils.getRepositoryName(name)));
             }
 
             ExtendedDeploymentContext deploymentContext = deployment.getBuilder(logger, this, report).source(archive).build();
@@ -306,13 +307,15 @@ public class InstanceDeployCommand extends InstanceDeployCommandParameters
             return;
         }
 
-        final File baseDir = deploymentContext.getScratchDir("xml").getParentFile().getParentFile();
-        if ( ! baseDir.exists() && ! baseDir.mkdirs()) {
+        final Path baseDir = deploymentContext.getScratchDir("xml").getParent().getParent();
+        try {
+            Files.createDirectories(baseDir);
+        } catch (IOException e) {
             throw new IOException(localStrings.getLocalString("instancedeploy.command.errcredir",
-                        "Error creating directory {0}.  No further information about the failure is available.", baseDir.getAbsolutePath()));
+                        "Error creating directory {0}.  No further information about the failure is available.", baseDir.toAbsolutePath()));
         }
 
-        final URI baseURI = baseDir.toURI();
+        final URI baseURI = baseDir.toUri();
         try (ZipFile zipFile = new ZipFile(generatedContentParam)) {
             for (Enumeration<? extends ZipEntry> entries = zipFile.entries(); entries.hasMoreElements();) {
                 final ZipEntry zipEntry = entries.nextElement();
@@ -321,7 +324,7 @@ public class InstanceDeployCommand extends InstanceDeployCommandParameters
                 if (zipEntry.isDirectory()) {
                     if ( ! outputFile.exists() && ! outputFile.mkdirs()) {
                         throw new IOException(localStrings.getLocalString("instancedeploy.command.errcredir",
-                            "Error creating directory {0}.  No further information about the failure is available.", baseDir.getAbsolutePath()));
+                            "Error creating directory {0}.  No further information about the failure is available.", baseDir.toAbsolutePath().toString()));
                     }
                 } else {
                     Files.copy(zipFile.getInputStream(zipEntry), outputFile.toPath());
@@ -347,7 +350,7 @@ public class InstanceDeployCommand extends InstanceDeployCommandParameters
     private void moveAltDDFilesToPermanentLocation(
             final ExtendedDeploymentContext deploymentContext,
             final Logger logger) throws IOException {
-        final File finalAltDDDir = deploymentContext.getAppAltDDDir();
+        final File finalAltDDDir = deploymentContext.getAppAltDDDir().toFile();
         if ( ! finalAltDDDir.mkdirs()) {
             logger.log(Level.FINE," Attempting to create directory {0} was reported as failed; attempting to continue",
                     new Object[] {finalAltDDDir.getAbsolutePath()});

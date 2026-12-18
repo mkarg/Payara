@@ -166,7 +166,7 @@ public class DeploymentCommandUtils {
          * If the fileParam resides within the applications directory then
          * it has been uploaded.  In that case, rename it.
          */
-        final File appsDir = env.getApplicationRepositoryPath();
+        final File appsDir = env.getApplicationRepositoryPath().toFile();
 
         /*
          * The default answer is the in-place file, to handle the

@@ -42,6 +42,8 @@ package com.sun.enterprise.v3.admin;
 import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.io.FileUtils;
 import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import org.glassfish.api.admin.ServerEnvironment;
 import org.glassfish.embeddable.GlassFish;
 import org.glassfish.hk2.api.ServiceLocator;
@@ -100,10 +102,10 @@ public class StopServer {
      * So -- we always do it BEFORE trying to exit.
      */
     private void deletePidFile(ServerEnvironment env) {
-        File pidFile = new File(env.getConfigDirPath(), "pid");
+        Path pidFile = env.getConfigDirPath().resolve("pid");
 
-        if (pidFile.isFile()) {
-            FileUtils.deleteFileNowOrLater(pidFile);
+        if (Files.isRegularFile(pidFile)) {
+            FileUtils.deleteFileNowOrLater(pidFile.toFile());
         }
     }
 }

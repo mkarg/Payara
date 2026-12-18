@@ -63,6 +63,8 @@ import javax.xml.stream.XMLResolver;
 import javax.xml.stream.XMLStreamException;
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.net.URL;
 import java.util.concurrent.locks.Lock;
@@ -146,18 +148,18 @@ public abstract class DomainXml implements Populator {
      * @throws IOException
      */
     protected URL getDomainXml(ServerEnvironmentImpl env) throws IOException {
-        File domainXml = new File(env.getConfigDirPath(), ServerEnvironmentImpl.kConfigXMLFileName);
-        if (domainXml.exists() && domainXml.length() > 0) {
-            return domainXml.toURI().toURL();
+        Path domainXml = env.getConfigDirPath().resolve(ServerEnvironmentImpl.kConfigXMLFileName);
+        if (Files.exists(domainXml) && Files.size(domainXml) > 0) {
+            return domainXml.toUri().toURL();
         } else {
 
-            LogRecord lr = new LogRecord(Level.SEVERE, domainXml.getAbsolutePath() + noBackupFile);
+            LogRecord lr = new LogRecord(Level.SEVERE, domainXml.toAbsolutePath() + noBackupFile);
             lr.setLoggerName(getClass().getName());
             EarlyLogHandler.earlyMessages.add(lr);
 
-            domainXml = new File(env.getConfigDirPath(), ServerEnvironmentImpl.kConfigXMLFileNameBackup);
-            if (domainXml.exists() && domainXml.length() > 0) {
-                return domainXml.toURI().toURL();
+            domainXml = env.getConfigDirPath().resolve(ServerEnvironmentImpl.kConfigXMLFileNameBackup);
+            if (Files.exists(domainXml) && Files.size(domainXml) > 0) {
+                return domainXml.toUri().toURL();
             }
 
             lr = new LogRecord(Level.SEVERE, noBackupFile);

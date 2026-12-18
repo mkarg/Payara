@@ -59,6 +59,8 @@ import com.sun.enterprise.universal.i18n.LocalStringsImpl;
 import com.sun.enterprise.universal.io.SmartFile;
 import com.sun.enterprise.util.SystemPropertyConstants;
 import com.sun.enterprise.util.io.ServerDirs;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /**
  * Create a "service" in the operating system to start this domain
@@ -99,7 +101,7 @@ public final class CreateServiceCommand extends CLICommand {
     private String userSpecifiedNodeDir;           // nodeDirRoot
     @Param(name = "node", optional = true, alias = "nodeagent")
     private String userSpecifiedNode;
-    private File asadminScript;
+    private Path asadminScript;
     private static final LocalStringsImpl strings =
             new LocalStringsImpl(CreateServiceCommand.class);
     private ServerDirs dirs;
@@ -156,7 +158,7 @@ public final class CreateServiceCommand extends CLICommand {
 
             if (programOpts.getPasswordFile() != null) {
                 info.setPasswordFile(SmartFile.sanitize(
-                        new File(programOpts.getPasswordFile())));
+                        Path.of(programOpts.getPasswordFile())));
             }
 
             service.setServiceProperties(serviceProperties);
@@ -166,7 +168,7 @@ public final class CreateServiceCommand extends CLICommand {
             // file inside the help file thus the complications below...
             String help = service.getSuccessMessage();
             String tellUserAboutHelp = strings.get("create.service.runtimeHelp", help,
-                    new File(dirs.getServerDir(), "PlatformServices.log"));
+                    dirs.getServerDir().resolve("PlatformServices.log"));
             logger.info(tellUserAboutHelp);
             service.writeReadmeFile(help);
         } catch (Exception e) {
@@ -189,7 +191,7 @@ public final class CreateServiceCommand extends CLICommand {
 
     private void validateServiceName() throws CommandException {
         if (!ok(serviceName))
-            serviceName = dirs.getServerDir().getName();
+            serviceName = dirs.getServerDir().getFileName().toString();
 
         // On Windows we need a legal filename for the service name.
         if(OS.isWindowsForSure() && !FileUtils.isFriendlyFilename(serviceName)) {
@@ -208,9 +210,9 @@ public final class CreateServiceCommand extends CLICommand {
                     strings.get("internal.error",
                     "Can't get Asadmin script location"));
 
-        asadminScript = SmartFile.sanitize(new File(s));
+        asadminScript = SmartFile.sanitize(Path.of(s));
 
-        if (!asadminScript.isFile()) {
+        if (!Files.isRegularFile(asadminScript)) {
             throw new CommandException(
                     strings.get("create.service.noAsadminScript", asadminScript));
         }

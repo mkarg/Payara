@@ -43,7 +43,8 @@ package com.sun.enterprise.admin.launcher;
 
 import com.sun.enterprise.universal.glassfish.GFLauncherUtils;
 import com.sun.enterprise.universal.io.SmartFile;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import static com.sun.enterprise.admin.launcher.GFLauncherConstants.*;
 
@@ -55,8 +56,8 @@ class GFLauncherNativeHelper {
     
     private final GFLauncherInfo    info;
     private final JvmOptions        jvmOptions;
-    private final File              installDir;
-    private final File              libDir;
+    private final Path              installDir;
+    private final Path              libDir;
     private final JavaConfig        javaConfig;
     
     
@@ -70,7 +71,7 @@ class GFLauncherNativeHelper {
            "Null argument(s) to GFLauncherNativeHelper.GFLauncherNativeHelper");
 
         installDir = SmartFile.sanitize(info.getInstallDir());
-        libDir = new File(installDir, LIBDIR);
+        libDir = installDir.resolve(LIBDIR);
     }
 
     List<String> getCommands() {
@@ -79,7 +80,7 @@ class GFLauncherNativeHelper {
         String stockNativePathsString   = getStockNativePathString();
         String prefixFileString         = getPrefixString();
         String suffixFileString         = getSuffixString();
-        String libFileString            = libDir.getPath();
+        String libFileString            = libDir.toString();
         String lib64FileString          = getLib64String();
 
         // bnevins: Very simple to change the order right here in the future!
@@ -125,15 +126,15 @@ class GFLauncherNativeHelper {
         // <i-r>/lib/amd64    has 64-bit x86 natives
 
         String osArch = System.getProperty("os.arch");
-        File f64 = null;
+        Path f64 = null;
 
         if(osArch.equals(SPARC))
-            f64 = new File(libDir, SPARCV9);
+            f64 = libDir.resolve(SPARCV9);
         else if(osArch.equals(X86))
-            f64 = new File(libDir, AMD64);
+            f64 = libDir.resolve(AMD64);
 
-        if(f64 != null && f64.isDirectory())
-            return f64.getPath();
+        if(f64 != null && Files.isDirectory(f64))
+            return f64.toString();
         
         return "";
     }

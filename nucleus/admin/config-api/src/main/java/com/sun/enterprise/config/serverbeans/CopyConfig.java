@@ -111,10 +111,9 @@ public abstract class CopyConfig implements AdminCommand {
 
         String srcConfig = config.getName();
 
-        File configConfigDir = new File(env.getConfigDirPath(),
-                configName);
+        Path configConfigDir = env.getConfigDirPath().resolve(configName);
         for (Config c : configs.getConfig()) {
-            File existingConfigConfigDir = new File(env.getConfigDirPath(), c.getName());
+            Path existingConfigConfigDir = env.getConfigDirPath().resolve(c.getName());
             if (!c.getName().equals(configName) && configConfigDir.equals(existingConfigConfigDir)) {
                 throw new TransactionFailure(LOCAL_STRINGSs.getLocalString(
                         "config.duplicate.dir",
@@ -123,19 +122,18 @@ public abstract class CopyConfig implements AdminCommand {
             }
         }
         try {
-            Files.createDirectories(Path.of(configConfigDir.getPath(), "docroot"));
-            Files.createDirectories(Path.of(configConfigDir.getPath(), "lib/ext"));
+            Files.createDirectories(configConfigDir.resolve("docroot"));
+            Files.createDirectories(configConfigDir.resolve("lib/ext"));
 
-            String srcConfigLoggingFile = env.getInstanceRoot().getAbsolutePath() + File.separator + "config" + File.separator
-                    + srcConfig + File.separator + ServerEnvironmentImpl.kLoggingPropertiesFileName;
-            File src = new File(srcConfigLoggingFile);
+            Path src = env.getInstanceRoot().resolve("config").resolve(srcConfig)
+                    .resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName);
 
-            if (!src.exists()) {
-                src = new File(env.getConfigDirPath(), ServerEnvironmentImpl.kLoggingPropertiesFileName);
+            if (!Files.exists(src)) {
+                src = env.getConfigDirPath().resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName);
             }
 
-            File dest = new File(configConfigDir, ServerEnvironmentImpl.kLoggingPropertiesFileName);
-            FileUtils.copy(src, dest);
+            Path dest = configConfigDir.resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName);
+            FileUtils.copy(src.toFile(), dest.toFile());
         } catch (Exception e) {
             logger.log(Level.WARNING, ConfigApiLoggerInfo.copyConfigError, e.getLocalizedMessage());
         }

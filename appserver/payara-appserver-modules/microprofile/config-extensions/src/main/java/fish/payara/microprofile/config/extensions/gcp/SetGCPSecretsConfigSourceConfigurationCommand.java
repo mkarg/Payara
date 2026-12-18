@@ -104,7 +104,7 @@ public class SetGCPSecretsConfigSourceConfigurationCommand extends BaseSetConfig
                 throw new PropertyVetoException("JSON Key file not found", new PropertyChangeEvent(configuration, "jsonKeyFile", null, jsonKeyFile));
             }
             try {
-                Path configDirPath = env.getConfigDirPath().toPath();
+                Path configDirPath = env.getConfigDirPath();
                 Path output = Files.copy(jsonKeyFile.toPath(), configDirPath.resolve(jsonKeyFile.getName()),
                         StandardCopyOption.REPLACE_EXISTING);
                 configuration.setTokenFilePath(configDirPath.relativize(output).toString());

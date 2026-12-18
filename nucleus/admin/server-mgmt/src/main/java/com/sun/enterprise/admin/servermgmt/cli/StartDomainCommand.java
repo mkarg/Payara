@@ -241,7 +241,7 @@ public class StartDomainCommand extends LocalDomainCommand implements StartServe
         info = launcher.getInfo();
 
         info.setDomainName(getDomainName());
-        info.setDomainParentDir(getDomainsDir().getPath());
+        info.setDomainParentDir(getDomainsDir().toString());
         info.setVerbose(verbose);
         info.setDebug(debug);
         info.setWatchdog(watchdog);

@@ -1306,7 +1306,7 @@ public class ActiveJmsResourceAdapter extends ActiveInboundResourceAdapterImpl i
         return instanceName;
     }
     private void createMQVarDirectoryIfNecessary(){
-        String asInstanceRoot = getServerEnvironment().getInitFilePath().getPath();
+        String asInstanceRoot = getServerEnvironment().getInitFilePath().toString();
                 /*ApplicationServer.getServerContext().
                                    getInstanceEnvironment().getInstancesRoot();   */
         String mqInstanceDir =  asInstanceRoot + java.io.File.separator
@@ -1324,7 +1324,7 @@ public class ActiveJmsResourceAdapter extends ActiveInboundResourceAdapterImpl i
     }
 
     private String getMQVarDir(){
-        String asInstanceRoot = getServerEnvironment().getInstanceRoot().getPath();
+        String asInstanceRoot = getServerEnvironment().getInstanceRoot().toString();
                             /*ApplicationServer.getServerContext().
                                   getInstanceEnvironment().getInstancesRoot();   */
         String mqInstanceDir =  asInstanceRoot + java.io.File.separator

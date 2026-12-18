@@ -135,7 +135,7 @@ public class MasterPasswordFileManager extends KeystoreManager {
         try {                    
             PasswordAdapter p = new PasswordAdapter(pwdFile.getAbsolutePath(), getMasterPasswordPassword());
             p.setPasswordForAlias(MASTERPASSWORD_FILE, masterPassword.getBytes());
-            FileProtectionUtility.chmod0600(pwdFile);
+            FileProtectionUtility.chmod0600(pwdFile.toPath());
         } catch (Exception ex) {                        
             throw new RepositoryException(STRING_MANAGER.getString("masterPasswordFileNotCreated", pwdFile),
                 ex);
@@ -201,7 +201,7 @@ public class MasterPasswordFileManager extends KeystoreManager {
                  PasswordAdapter p = new PasswordAdapter(pwdFile.getAbsolutePath(), 
                      getMasterPasswordPassword());
                  p.setPasswordForAlias(MASTERPASSWORD_FILE, newPassword.getBytes());
-                 FileProtectionUtility.chmod0600(pwdFile);
+                 FileProtectionUtility.chmod0600(pwdFile.toPath());
              } catch (Exception ex) {                        
                  throw new RepositoryException(STRING_MANAGER.getString("masterPasswordFileNotCreated", pwdFile),
                      ex);

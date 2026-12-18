@@ -96,7 +96,7 @@ public class SetTOMLConfigurationCommand extends BaseSetConfigSourceConfiguratio
                 report.setActionExitCode(ActionReport.ExitCode.FAILURE);
                 return;
             }
-            Path instanceRoot = server.getInstanceRoot().toPath();
+            Path instanceRoot = server.getInstanceRoot();
             Path relative = Paths.get(instanceRoot.toString(), path);
             if (!Files.exists(relative) || !Files.isReadable(relative)) {
                 report.appendMessage("Could not find readable file at " + relative + "\n");

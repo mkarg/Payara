@@ -45,7 +45,7 @@ import org.glassfish.internal.api.ServerContext;
 import com.sun.enterprise.util.io.InstanceDirs;
 
 
-import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 
 
@@ -66,7 +66,7 @@ final class InstanceDirUtils{
      * @return File for the local file system location of the instance directory
      * @throws IOException
      */
-    File getLocalInstanceDir(String instance) throws IOException {
+    Path getLocalInstanceDir(String instance) throws IOException {
         /*
          * Pass the node directory parent and the node directory name explicitly
          * or else InstanceDirs will not work as we want if there are multiple
@@ -77,14 +77,14 @@ final class InstanceDirUtils{
          * ${installDir}/glassfish/nodes/${nodeName}.
          */
         String nodeDir = node.getNodeDirAbsolute();
-        final File nodeDirFile = (nodeDir != null ?
-            new File(nodeDir) :
+        final Path nodeDirFile = (nodeDir != null ?
+            Path.of(nodeDir) :
             defaultLocalNodeDirFile());
         InstanceDirs instanceDirs = new InstanceDirs(nodeDirFile.toString(), node.getName(), instance);
         return instanceDirs.getInstanceDir();
     }
 
-    File defaultLocalNodeDirFile() {
+    Path defaultLocalNodeDirFile() {
         /*
          * The "nodes" directory we want to use is a child of
          * the install directory.
@@ -97,10 +97,10 @@ final class InstanceDirUtils{
          * local instance case).
          */
         String installDir = node.getInstallDir();
-        final File nodeParentDir = (
+        final Path nodeParentDir = (
                 installDir == null
-                    ? serverContext.getInstallRoot()
-                    : new File(installDir, "glassfish"));
-        return new File(nodeParentDir, "nodes");
+                    ? serverContext.getInstallRoot().toPath()
+                    : Path.of(installDir).resolve("glassfish"));
+        return nodeParentDir.resolve("nodes");
     }
 }

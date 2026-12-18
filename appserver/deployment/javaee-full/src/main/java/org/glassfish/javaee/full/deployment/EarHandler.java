@@ -40,6 +40,7 @@
 // Portions Copyright 2016-2026 Payara Foundation and/or its affiliates
 package org.glassfish.javaee.full.deployment;
 
+import java.nio.file.Path;
 import static com.sun.enterprise.security.permissionsxml.GlobalPolicyUtil.getDeclaredPermissions;
 import static java.lang.System.getSecurityManager;
 import static java.util.logging.Level.FINE;
@@ -447,9 +448,9 @@ public class EarHandler extends AbstractArchiveHandler implements CompositeHandl
                                 context.getCommandParameters(DeployCommandParameters.class), env) {
 
                             @Override
-                            public File getScratchDir(String subDirName) {
+                            public Path getScratchDir(String subDirName) {
                                 String modulePortion = Util.getURIName(getSource().getURI());
-                                return (new File(super.getScratchDir(subDirName), modulePortion));
+                                return (super.getScratchDir(subDirName).resolve(modulePortion));
                             }
                         };
 

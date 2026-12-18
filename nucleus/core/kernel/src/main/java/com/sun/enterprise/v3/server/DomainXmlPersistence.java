@@ -93,7 +93,7 @@ public class DomainXmlPersistence implements ConfigurationPersistence, Configura
         File location=null;
         try {
             // I am locking indefinitely with a 2 seconds timeOut.
-            location = new File(env.getConfigDirPath(), "lockfile");
+            location = env.getConfigDirPath().resolve("lockfile").toFile();
             if (!location.exists()) {
                 if (!location.createNewFile()) {
                     if (!location.exists()) {
@@ -191,7 +191,7 @@ public class DomainXmlPersistence implements ConfigurationPersistence, Configura
             }
 
             // backup the current file
-            File backup = new File(env.getConfigDirPath(), "domain.xml.bak");
+            File backup = env.getConfigDirPath().resolve("domain.xml.bak").toFile();
             if (destination.exists() && backup.exists() && !backup.delete()) {
                 String msg = localStrings.getLocalString("BackupDeleteFailed",
                         "Could not delete previous backup file at {0}" , backup.getAbsolutePath());
@@ -243,7 +243,7 @@ public class DomainXmlPersistence implements ConfigurationPersistence, Configura
     }
 
     protected File getDestination() throws IOException {
-        return new File(env.getConfigDirPath(), "domain.xml");
+        return env.getConfigDirPath().resolve("domain.xml").toFile();
     }
 
     protected OutputStream getOutputStream(File destination) throws IOException {

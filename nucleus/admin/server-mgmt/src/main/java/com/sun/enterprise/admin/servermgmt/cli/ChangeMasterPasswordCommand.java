@@ -51,8 +51,9 @@ import org.glassfish.hk2.api.PerLookup;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.jvnet.hk2.annotations.Service;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -134,7 +135,7 @@ public class ChangeMasterPasswordCommand extends CLICommand {
                 List<String> arguments = new ArrayList<>(Arrays.asList(argv));
                 arguments.remove(argv.length -1);
                 arguments.add("--nodedir");
-                arguments.add(getDefaultNodesDirs().getAbsolutePath());
+                arguments.add(getDefaultNodesDirs().toAbsolutePath().toString());
                 arguments.add(domainNameOrNodeName);
                 String[] newargs = arguments.toArray(new String[0]);
                 
@@ -163,23 +164,23 @@ public class ChangeMasterPasswordCommand extends CLICommand {
             domainDirs = new DomainDirs(DomainDirs.getDefaultDomainsDir());
         } else  {
             if (domainDirParam != null) {
-                domainDirs = new DomainDirs(new File(domainDirParam),domainNameOrNodeName);
+                domainDirs = new DomainDirs(Path.of(domainDirParam),domainNameOrNodeName);
                 return domainDirs.isValid();
             }
             if (domainNameOrNodeName != null) {
-                return new File(DomainDirs.getDefaultDomainsDir(),domainNameOrNodeName).isDirectory();
+                return Files.isDirectory(DomainDirs.getDefaultDomainsDir().resolve(domainNameOrNodeName));
             }
         }
         //It can be null in the case when this is not a domain but a node
         if (domainDirs != null) {
-            return domainDirs.getDomainsDir().isDirectory();
+            return Files.isDirectory(domainDirs.getDomainsDir());
         }
         return false;
 
     }
 
-    private File getDefaultNodesDirs() throws IOException {
-        return new File(DomainDirs.getDefaultDomainsDir().getParent(),
+    private Path getDefaultNodesDirs() throws IOException {
+        return DomainDirs.getDefaultDomainsDir().resolveSibling(
                 "nodes");
     }
 

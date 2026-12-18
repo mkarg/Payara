@@ -66,6 +66,7 @@ import java.nio.channels.ReadableByteChannel;
 import java.nio.channels.WritableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -113,7 +114,7 @@ public class FileUtils  {
         if (f == null)
             return null;
 
-        return SmartFile.sanitize(f).getParentFile();
+        return SmartFile.sanitize(f.toPath()).getParent().toFile();
     }
 
     /**
@@ -554,7 +555,7 @@ public class FileUtils  {
      */
     public static void deleteFileNowOrLater(File f) {
         if(!deleteFile(f)) {
-            deleteOnExit(f);
+            deleteOnExit(f.toPath());
         }
     }
 
@@ -564,11 +565,11 @@ public class FileUtils  {
      *
      * @param f the file to delete on JVM shutdown
      */
-    public static void deleteOnExit(File f) {
+    public static void deleteOnExit(Path f) {
         if (f != null) {
             final SecurityManager securityManager = System.getSecurityManager();
             if (securityManager != null) {
-                securityManager.checkDelete(f.getAbsolutePath());
+                securityManager.checkDelete(f.toAbsolutePath().toString());
             }
             FILE_DELETION_ON_EXIT.add(f);
         }
@@ -655,11 +656,11 @@ public class FileUtils  {
     /**
      * Opens a stream to the specified output file, retrying if necessary.
      *
-     * @param out the output File for which a stream is needed
+     * @param out the output file for which a stream is needed
      * @return the OutputStream
      * @throws IOException for any errors opening the stream
      */
-    public static OutputStream openFileOutputStream(File out) throws IOException {
+    public static OutputStream openFileOutputStream(Path out) throws IOException {
         FileOutputStreamWork work = new FileOutputStreamWork(out);
         int retries = doWithRetry(work);
         if (retries > 0) {
@@ -820,7 +821,7 @@ public class FileUtils  {
         }
 
         if (f != null) {
-            deleteOnExit(f); // just in case
+            deleteOnExit(f.toPath()); // just in case
         }
         return f;
     }
@@ -828,7 +829,7 @@ public class FileUtils  {
     public static File createTempFile(InputStream in, String prefix, String suffix) throws IOException {
         File file = File.createTempFile(prefix, suffix);
 
-        deleteOnExit(file);
+        deleteOnExit(file.toPath());
 
         try (OutputStream out = Files.newOutputStream(file.toPath())) {
             copy(in, out, 0);
@@ -960,7 +961,7 @@ public class FileUtils  {
         if(!mkdirsMaybe(dout))
             throw new IllegalArgumentException("Can't create destination directory");
 
-        FileListerRelative flr = new FileListerRelative(din);
+        FileListerRelative flr = new FileListerRelative(din.toPath());
         String[] files = flr.getFiles();
 
         for (String file : files) {
@@ -1038,7 +1039,7 @@ public class FileUtils  {
      */
     public static void copyFile(File fin, File fout) throws IOException {
         try (InputStream inStream = new BufferedInputStream(Files.newInputStream(fin.toPath()));
-             OutputStream fos = openFileOutputStream(fout)) {
+             OutputStream fos = openFileOutputStream(fout.toPath())) {
             copy(inStream, fos, fin.length());
         }
     }
@@ -1223,7 +1224,7 @@ public class FileUtils  {
             if(!mkdirsMaybe(f.getParentFile()))
                 throw new RuntimeException("Can't create parent dir of output file: " + f);
 
-            os = new BufferedOutputStream(FileUtils.openFileOutputStream(f));
+            os = new BufferedOutputStream(FileUtils.openFileOutputStream(f.toPath()));
             bis.transferTo(os);
             return f;
         } finally {
@@ -1401,9 +1402,9 @@ public class FileUtils  {
 
         private OutputStream fos = null;
         private Throwable lastError = null;
-        private final File out;
+        private final Path out;
 
-        public FileOutputStreamWork(File out) {
+        public FileOutputStreamWork(Path out) {
             this.out = out;
         }
 
@@ -1415,7 +1416,7 @@ public class FileUtils  {
         @Override
         public void run() {
             try {
-                fos = Files.newOutputStream(out.toPath());
+                fos = Files.newOutputStream(out);
                 lastError = null;
             } catch (IOException ioe) {
                 lastError = ioe;

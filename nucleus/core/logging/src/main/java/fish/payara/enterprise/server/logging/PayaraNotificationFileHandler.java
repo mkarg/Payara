@@ -62,7 +62,7 @@ public class PayaraNotificationFileHandler extends GFFileHandler {
 
         logFileProperty = manager.getProperty(cname + ".file");
         if (logFileProperty == null || logFileProperty.trim().equals("")) {
-            logFileProperty = env.getInstanceRoot().getAbsolutePath() + File.separator + LOGS_DIR + File.separator
+            logFileProperty = env.getInstanceRoot().toAbsolutePath() + File.separator + LOGS_DIR + File.separator
                     + NOTIFICATION_FILENAME;
         }
 

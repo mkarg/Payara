@@ -50,6 +50,7 @@ import com.sun.enterprise.util.JDK;
 import com.sun.enterprise.util.StringUtils;
 import java.io.*;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -73,11 +74,11 @@ public class MiniXmlParser {
     private static final Logger LOGGER = Logger.getLogger(MiniXmlParser.class.getName());
     private static final String DEFAULT_ADMIN_REALM = "admin-realm";
 
-    public MiniXmlParser(File domainXml) throws MiniXmlParserException {
+    public MiniXmlParser(Path domainXml) throws MiniXmlParserException {
         this(domainXml, DEFAULT_VS_ID);  // default for a domain
     }
 
-    public MiniXmlParser(File domainXml, String serverName) throws MiniXmlParserException {
+    public MiniXmlParser(Path domainXml, String serverName) throws MiniXmlParserException {
         this.serverName = serverName;
         this.domainXml = domainXml;
         try {
@@ -168,7 +169,7 @@ public class MiniXmlParser {
         return iiopSslAttributes;
     }
     
-    public void setupConfigDir(File configDir) {
+    public void setupConfigDir(Path configDir) {
         loggingConfig = new LoggingConfigImpl(configDir, configDir);
     }
     
@@ -378,7 +379,7 @@ public class MiniXmlParser {
     }
 
     private void createParser() throws IOException, XMLStreamException {
-        reader = Files.newBufferedReader(domainXml.toPath());
+        reader = Files.newBufferedReader(domainXml);
         XMLInputFactory xif = getXmlInputFactory();
         // Set the resolver so that any external entity references, such
         // as a reference to a DTD, return an empty file.  The domain.xml
@@ -394,7 +395,7 @@ public class MiniXmlParser {
                 }
             });
         parser = xif.createXMLStreamReader(
-                domainXml.toURI().toString(), reader);
+                domainXml.toUri().toString(), reader);
     }
 
     // In JDK 1.6, StAX is part of JRE, so we use no argument variant of
@@ -1152,7 +1153,7 @@ public class MiniXmlParser {
     
     
     private LoggingConfigImpl loggingConfig;
-    private File domainXml;
+    private Path domainXml;
     private XMLStreamReader parser;
     private BufferedReader reader;
     private String serverName;

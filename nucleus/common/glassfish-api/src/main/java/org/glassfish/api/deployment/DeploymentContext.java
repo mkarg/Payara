@@ -41,6 +41,7 @@
 
 package org.glassfish.api.deployment;
 
+import java.nio.file.Path;
 import org.glassfish.api.ExecutionContext;
 import org.glassfish.api.ActionReport;
 import org.glassfish.api.deployment.archive.ReadableArchive;
@@ -100,7 +101,7 @@ public interface DeploymentContext extends ApplicationContext, ExecutionContext 
      *         passed in subDirName. Returns the root scratch dir if the 
      *         passed in value is null.      
      */
-    File getScratchDir(String subDirName);
+    Path getScratchDir(String subDirName);
     
     /**
      * Returns the directory where the original applications bits should be 

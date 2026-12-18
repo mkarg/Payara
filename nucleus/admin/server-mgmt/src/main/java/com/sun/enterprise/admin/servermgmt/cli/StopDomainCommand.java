@@ -56,6 +56,8 @@ import org.glassfish.api.admin.*;
 import org.glassfish.hk2.api.PerLookup;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.jvnet.hk2.annotations.*;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /**
  * The stop-domain command.
@@ -269,17 +271,17 @@ public class StopDomainCommand extends LocalDomainCommand {
     }
 
     protected int kill() throws CommandException {
-        File prevPid = null;
+        Path prevPid = null;
         String pids = null;
 
         try {
-            prevPid = new File(getServerDirs().getPidFile().getPath() + ".prev");
+            prevPid = getServerDirs().getPidFile().resolveSibling(getServerDirs().getPidFile().getFileName().toString() + ".prev");
 
-            if (!prevPid.canRead()) {
+            if (!Files.isReadable(prevPid)) {
                 throw new CommandException(Strings.get("StopDomain.nopidprev", prevPid));
             }
 
-            pids = FileUtils.readSmallFile(prevPid).trim();
+            pids = FileUtils.readSmallFile(prevPid.toFile()).trim();
             String s = ProcessUtils.kill(Integer.parseInt(pids));
 
             if (s != null) {

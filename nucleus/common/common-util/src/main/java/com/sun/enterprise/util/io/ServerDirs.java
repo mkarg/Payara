@@ -41,7 +41,9 @@
 package com.sun.enterprise.util.io;
 
 import java.io.*;
-import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Files;
 import java.util.logging.Logger;
 
@@ -105,32 +107,32 @@ public class ServerDirs {
         nodePropertiesFile = null;
     }
 
-    public ServerDirs(File leaf) throws IOException {
+    public ServerDirs(Path leaf) throws IOException {
         if (leaf == null)
             throw new IllegalArgumentException(strings.get("ServerDirs.nullArg", "ServerDirs.ServerDirs()"));
 
-        if (!leaf.isDirectory())
+        if (!Files.isDirectory(leaf))
             throw new IOException(strings.get("ServerDirs.badDir", leaf));
 
         serverDir = SmartFile.sanitize(leaf);
-        serverName = serverDir.getName();
+        serverName = serverDir.getFileName().toString();
 
         // note that serverDir has been "smart-filed" so we don't have to worry
         // about getParentFile() which has issues with relative paths...
-        parentDir = serverDir.getParentFile();
+        parentDir = serverDir.getParent();
 
-        if (parentDir == null || !parentDir.isDirectory())
+        if (parentDir == null || !Files.isDirectory(parentDir))
             throw new IOException(strings.get("ServerDirs.badParentDir", serverDir));
 
         // grandparent dir is optional.  It can be null for DAS for instance...
-        grandParentDir = parentDir.getParentFile();
-        configDir = new File(serverDir, "config");
-        domainXml = new File(configDir, "domain.xml");
-        pidFile = new File(configDir, "pid");
-        localPasswordFile = new File(configDir, "local-password");
+        grandParentDir = parentDir.getParent();
+        configDir = serverDir.resolve("config");
+        domainXml = configDir.resolve("domain.xml");
+        pidFile = configDir.resolve("pid");
+        localPasswordFile = configDir.resolve("local-password");
 
         String localPasswordBuffer = null;  // need an atomic assign tor localPassword
-        try (BufferedReader r = Files.newBufferedReader(localPasswordFile.toPath())) {
+        try (BufferedReader r = Files.newBufferedReader(localPasswordFile)) {
             localPasswordBuffer = r.readLine();
         } catch (Exception e) {
             LOGGER.fine("Error reading local password file: " + localPasswordFile);
@@ -140,9 +142,9 @@ public class ServerDirs {
         }
 
         // bnevins May 17 -- perhaps we should have a NodeAgentDirs ???
-        agentDir = new File(parentDir, "agent");
-        dasPropertiesFile = new File(parentDir, "agent/config/das.properties");
-        nodePropertiesFile = new File(parentDir, "agent/config/node.properties");
+        agentDir = parentDir.resolve("agent");
+        dasPropertiesFile = parentDir.resolve("agent/config/das.properties");
+        nodePropertiesFile = parentDir.resolve("agent/config/node.properties");
         valid = true;
     }
 
@@ -161,12 +163,15 @@ public class ServerDirs {
         if (!valid)
             return "Internal Error: ServerDirs is in an invalid state";
 
-        if (!pidFile.isFile())
+        if (!Files.isRegularFile(pidFile))
             return null;
 
         String message = "pid file " + pidFile + " exists, removing it.";
 
-        if (!pidFile.delete()) {
+        try {
+            Files.delete(pidFile);
+        }
+        catch (IOException e) {
             // Hmmm... can't delete it, don't use it
             // TODO -- try to go inside it and delete the contents
             return message + "  Couldn't remove pid file";
@@ -179,56 +184,56 @@ public class ServerDirs {
     }
 
     // getters & setters section below
-    public final File getServerDir() {
+    public final Path getServerDir() {
         if (!valid)
             return null;
         return serverDir;
     }
 
-    public final File getAgentDir(){
+    public final Path getAgentDir(){
          if (!valid)
             return null;
         return agentDir;
     }
 
-    public final File getServerParentDir() {
+    public final Path getServerParentDir() {
         if (!valid)
             return null;
         return parentDir;
     }
 
-    public final File getServerGrandParentDir() {
+    public final Path getServerGrandParentDir() {
         if (!valid)
             return null;
         return grandParentDir;
     }
 
-    public final File getDomainXml() {
+    public final Path getDomainXml() {
         if (!valid)
             return null;
 
         return domainXml;
     }
 
-    public final File getConfigDir() {
+    public final Path getConfigDir() {
         if (!valid)
             return null;
 
         return configDir;
     }
 
-    public final File getPidFile() {
+    public final Path getPidFile() {
         if (!valid)
             return null;
 
         return pidFile;
     }
 
-    public final File getDasPropertiesFile() {
+    public final Path getDasPropertiesFile() {
         return dasPropertiesFile;
     }
 
-    public final File getNodePropertiesFile() {
+    public final Path getNodePropertiesFile() {
         return nodePropertiesFile;
     }
 
@@ -236,7 +241,7 @@ public class ServerDirs {
         return localPassword;
     }
 
-    public final File getLocalPasswordFile() {
+    public final Path getLocalPasswordFile() {
         if (!valid)
             return null;
 
@@ -256,18 +261,18 @@ public class ServerDirs {
     ///////////////////////////////////////////////////////////////////////////
     private static final Logger LOGGER = Logger.getLogger(ServerDirs.class.getName());
     private final String serverName;
-    private final File serverDir;
-    private final File parentDir;
-    private final File agentDir;
-    private final File grandParentDir;
-    private final File configDir;
-    private final File domainXml;
-    private final File pidFile;
+    private final Path serverDir;
+    private final Path parentDir;
+    private final Path agentDir;
+    private final Path grandParentDir;
+    private final Path configDir;
+    private final Path domainXml;
+    private final Path pidFile;
     private final boolean valid;
     private final String localPassword;
-    private final File localPasswordFile;
-    private final File dasPropertiesFile; // this only makes sense for instances...
-    private final File nodePropertiesFile; // as does this...
+    private final Path localPasswordFile;
+    private final Path dasPropertiesFile; // this only makes sense for instances...
+    private final Path nodePropertiesFile; // as does this...
     // Can be shared among classes in the package
     static final LocalStringsImpl strings = new LocalStringsImpl(ServerDirs.class);
     // root-dir/config/domain.xml

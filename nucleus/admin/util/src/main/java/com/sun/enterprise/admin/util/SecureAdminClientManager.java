@@ -41,6 +41,8 @@
 
 package com.sun.enterprise.admin.util;
 
+import java.nio.file.Path;
+import java.nio.file.Files;
 import com.sun.enterprise.config.serverbeans.Domain;
 import com.sun.enterprise.config.serverbeans.SecureAdmin;
 import com.sun.enterprise.security.store.AsadminSecurityUtil;
@@ -281,15 +283,15 @@ public class SecureAdminClientManager {
             return null;
         }
 
-        final File domainXMLFile = dirs.getDomainXml();
-        if ( ! domainXMLFile.exists()) {
+        final Path domainXMLFile = dirs.getDomainXml();
+        if ( ! Files.exists(domainXMLFile)) {
             return null;
         }
 
         try {
             ServiceLocator habitat = Globals.getStaticHabitat();
             ConfigParser parser = new ConfigParser(habitat);
-            URL domainURL = domainXMLFile.toURI().toURL();
+            URL domainURL = domainXMLFile.toUri().toURL();
             DomDocument doc = parser.parse(domainURL);
             Dom domDomain = doc.getRoot();
             return domDomain.createProxy(Domain.class);

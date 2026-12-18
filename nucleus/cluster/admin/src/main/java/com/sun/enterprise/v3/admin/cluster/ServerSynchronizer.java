@@ -47,13 +47,14 @@ import static java.util.logging.Level.FINEST;
 import static org.glassfish.deployment.versioning.VersioningUtils.getRepositoryName;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -122,7 +123,7 @@ public final class ServerSynchronizer implements PostConstruct {
 
     @Override
     public void postConstruct() {
-        domainRootUri = env.getInstanceRoot().toURI();
+        domainRootUri = env.getInstanceRoot().toUri();
     }
 
     /**
@@ -191,7 +192,7 @@ public final class ServerSynchronizer implements PostConstruct {
             domainXmlMT = new ModTime(DOMAIN_XML, 0);
         }
 
-        File configDir = env.getConfigDirPath();
+        Path configDir = env.getConfigDirPath();
         if (!syncFile(domainRootUri, configDir, domainXmlMT, payload)) {
             logger.fine("ServerSynchronizer: domain.xml HAS NOT CHANGED, " + "thus no files will be synchronized");
             return;
@@ -231,10 +232,10 @@ public final class ServerSynchronizer implements PostConstruct {
         Set<String> files = new LinkedHashSet<String>();
         BufferedReader in = null;
         try {
-            File configDir = env.getConfigDirPath();
-            File configFiles = new File(configDir, "config-files");
-            if (configFiles.exists()) {
-                in = Files.newBufferedReader(configFiles.toPath());
+            Path configDir = env.getConfigDirPath();
+            Path configFiles = configDir.resolve("config-files");
+            if (Files.exists(configFiles)) {
+                in = Files.newBufferedReader(configFiles);
             } else {
                 InputStream res = getClass().getResourceAsStream("/META-INF/config-files");
                 if (res != null) {
@@ -277,17 +278,17 @@ public final class ServerSynchronizer implements PostConstruct {
      * find at least the "admin-keyfile" and "keyfile" files.
      */
     private void getRealmFileNames(Server server, Set<String> files) {
-        File configDir = env.getConfigDirPath();
-        URI configURI = configDir.toURI();
+        Path configDir = env.getConfigDirPath();
+        URI configURI = configDir.toUri();
         Config config = domain.getConfigNamed(server.getConfigRef());
         
         for (String file : FileRealm.getRealmFileNames(config)) {
-            File realmfile = new File(file);
-            if (!realmfile.exists()) {// skip if file doesn't exist
+            Path realmfile = Path.of(file);
+            if (!Files.exists(realmfile)) {// skip if file doesn't exist
                 continue;
             }
             
-            URI realmFileUri = configURI.relativize(realmfile.toURI());
+            URI realmFileUri = configURI.relativize(realmfile.toUri());
             if (!realmFileUri.isAbsolute()) {// if file is in config dir, add it
                 files.add(realmFileUri.toString());
             }
@@ -299,25 +300,25 @@ public final class ServerSynchronizer implements PostConstruct {
      * used in the response will be relative to root. In case the file is a directory, tell the payload to include it
      * recursively, and replace the entire contents of the directory in case any files were removed.
      */
-    private boolean syncFile(URI root, File base, ModTime modTime, Payload.Outbound payload) throws URISyntaxException {
-        File f = fileOf(base, modTime.name);
-        if (!f.exists()) {
+    private boolean syncFile(URI root, Path base, ModTime modTime, Payload.Outbound payload) throws URISyntaxException {
+        Path f = fileOf(base, modTime.name);
+        if (!Files.exists(f)) {
             return false;
         }
         
-        if (modTime.time != 0 && f.lastModified() == modTime.time) {
+        if (modTime.time != 0 && lastModified(f) == modTime.time) {
             return false; // success, nothing to do
         }
         
         if (logger.isLoggable(FINEST)) {
-            logger.log(FINEST, "ServerSynchronizer: file {0} out of date, time {1}", new Object[] { modTime.name, f.lastModified() });
+            logger.log(FINEST, "ServerSynchronizer: file {0} out of date, time {1}", new Object[] { modTime.name, lastModified(f) });
         }
         
         try {
             if (logger.isLoggable(FINE))
                 logger.log(FINE, "ServerSynchronizer: sending file {0}{1}",
                         new Object[] { f, modTime.time == 0 ? " because it doesn't exist on the instance" : " because it was out of date" });
-            payload.requestFileReplacement(MediaType.APPLICATION_OCTET_STREAM, root.relativize(f.toURI()), "configChange", null, f, true);
+            payload.requestFileReplacement(MediaType.APPLICATION_OCTET_STREAM, root.relativize(f.toUri()), "configChange", null, f, true);
         } catch (IOException ioex) {
             if (logger.isLoggable(FINE)) {
                 logger.log(FINE, "ServerSynchronizer: IOException attaching file: {0}", f);
@@ -332,13 +333,13 @@ public final class ServerSynchronizer implements PostConstruct {
      * Send a request to the client to remove the specified file. The file is named by mt.name, relative to base. The name
      * used in the response will be relative to root.
      */
-    private void removeFile(URI root, File base, ModTime mt, Payload.Outbound payload) throws URISyntaxException {
-        File f = fileOf(base, mt.name);
+    private void removeFile(URI root, Path base, ModTime mt, Payload.Outbound payload) throws URISyntaxException {
+        Path f = fileOf(base, mt.name);
         if (logger.isLoggable(FINEST))
             logger.log(FINEST, "ServerSynchronizer: file {0} removed from client", mt.name);
         try {
             logger.log(FINE, "ServerSynchronizer: removing file {0} because it does not exist on the DAS", f);
-            payload.requestFileRemoval(root.relativize(f.toURI()), "configChange", null);
+            payload.requestFileRemoval(root.relativize(f.toUri()), "configChange", null);
         } catch (IOException ioex) {
             if (logger.isLoggable(FINE)) {
                 logger.log(FINE, "ServerSynchronizer: IOException removing file: {0}", f);
@@ -357,7 +358,7 @@ public final class ServerSynchronizer implements PostConstruct {
         }
         
         Map<String, Application> apps = getApps(server);
-        File appsDir = env.getApplicationRepositoryPath();
+        Path appsDir = env.getApplicationRepositoryPath();
 
         for (ModTime modTime : syncRequest.files) {
             if (apps.containsKey(modTime.name)) {
@@ -407,20 +408,20 @@ public final class ServerSynchronizer implements PostConstruct {
      * Synchronize the application named by mt.name in the base directory. If the application is out of date, add the
      * application files to the payload, including the generated files.
      */
-    private boolean syncApp(Application app, File base, ModTime modTime, Payload.Outbound payload) throws URISyntaxException {
+    private boolean syncApp(Application app, Path base, ModTime modTime, Payload.Outbound payload) throws URISyntaxException {
         if (logger.isLoggable(FINER)) {
             logger.log(FINER, "ServerSynchronizer: sync app {0}", modTime.name);
         }
         
         try {
-            File appDir = fileOf(base, modTime.name);
+            Path appDir = fileOf(base, modTime.name);
             if (syncArchive) {
-                File archive = app.application();
+                Path archive = app.application();
                 if (logger.isLoggable(FINEST)) {
                     logger.log(FINEST, "ServerSynchronizer: check archive {0}", archive);
                 }
                 
-                if (modTime.time != 0 && archive.lastModified() == modTime.time) {
+                if (modTime.time != 0 && lastModified(archive) == modTime.time) {
                     return false; // success, nothing to do
                 }
 
@@ -433,7 +434,7 @@ public final class ServerSynchronizer implements PostConstruct {
             } else {
                 logger.log(FINEST, "ServerSynchronizer: check app dir {0}", appDir);
                 
-                if (modTime.time != 0 && appDir.lastModified() == modTime.time)
+                if (modTime.time != 0 && lastModified(appDir) == modTime.time)
                     return false; // success, nothing to do
 
                 /*
@@ -447,14 +448,14 @@ public final class ServerSynchronizer implements PostConstruct {
             }
 
             // in either case, we attach the generated artifacts
-            File gdir;
+            Path gdir;
             gdir = env.getApplicationCompileJspPath();
             attachAppDir(fileOf(gdir, modTime.name), payload);
             gdir = env.getApplicationGeneratedXMLPath();
             attachAppDir(fileOf(gdir, modTime.name), payload);
             gdir = env.getApplicationEJBStubPath();
             attachAppDir(fileOf(gdir, modTime.name), payload);
-            gdir = new File(env.getApplicationStubPath(), "policy");
+            gdir = env.getApplicationStubPath().resolve("policy");
             attachAppDir(fileOf(gdir, modTime.name), payload);
             // and also the altdd dir
             gdir = env.getApplicationAltDDPath();
@@ -483,26 +484,26 @@ public final class ServerSynchronizer implements PostConstruct {
      * Synchronize the docroot directory.
      */
     private void synchronizeDocroot(Payload.Outbound payload, Server server, SyncRequest syncRequest) throws URISyntaxException {
-        synchronizeDirectory(payload, server, syncRequest, new File(env.getInstanceRoot(), "docroot"), null, SyncLevel.DIRECTORY);
+        synchronizeDirectory(payload, server, syncRequest, env.getInstanceRoot().resolve("docroot"), null, SyncLevel.DIRECTORY);
     }
     
     /**
      * Synchronize the endpoints directory.
      */
     private void synchronizeEndpoints(Payload.Outbound payload, Server server, SyncRequest syncRequest) throws URISyntaxException {
-        synchronizeDirectory(payload, server, syncRequest, new File(env.getInstanceRoot(), "endpoints"), null, SyncLevel.RECURSIVE);
+        synchronizeDirectory(payload, server, syncRequest, env.getInstanceRoot().resolve("endpoints"), null, SyncLevel.RECURSIVE);
     }
 
     /**
      * Synchronize a directory.
      */
-    private void synchronizeDirectory(Payload.Outbound payload, Server server, SyncRequest syncRequest, File dir, List<String> skip, SyncLevel level) throws URISyntaxException {
+    private void synchronizeDirectory(Payload.Outbound payload, Server server, SyncRequest syncRequest, Path dir, List<String> skip, SyncLevel level) throws URISyntaxException {
         logger.log(FINEST, "ServerSynchronizer: directory is {0}", dir);
         
         synchronizeDirectory(payload, server, syncRequest, dir, getFileNames(dir, skip, level));
     }
 
-    private void synchronizeDirectory(Payload.Outbound payload, Server server, SyncRequest syncRequest, File dir, List<String> fileSet) throws URISyntaxException {
+    private void synchronizeDirectory(Payload.Outbound payload, Server server, SyncRequest syncRequest, Path dir, List<String> fileSet) throws URISyntaxException {
         for (ModTime modTime : syncRequest.files) {
             if (fileSet.contains(modTime.name)) {
                 // If client has file, remove it from set
@@ -526,14 +527,14 @@ public final class ServerSynchronizer implements PostConstruct {
      */
     private void synchronizeConfigSpecificDir(Payload.Outbound payload, Server server, SyncRequest syncRequest) throws URISyntaxException {
         String configDirName = server.getConfigRef();
-        File configDir = env.getConfigDirPath();
-        File configSpecificDir = new File(configDir, configDirName);
+        Path configDir = env.getConfigDirPath();
+        Path configSpecificDir = configDir.resolve(configDirName);
         
         if (logger.isLoggable(FINEST)) {
             logger.finest("ServerSynchronizer: " + "config-specific directory is " + configSpecificDir);
         }
         
-        if (!configSpecificDir.exists()) {
+        if (!Files.exists(configSpecificDir)) {
             logger.log(FINE, "ServerSynchronizer: no config-specific directory to synchronize: {0}", configSpecificDir);
             
             return; // nothing to do
@@ -548,10 +549,10 @@ public final class ServerSynchronizer implements PostConstruct {
     /**
      * Return a list with the names of all the files in the specified directory.
      */
-    private List<String> getFileNames(File dir, List<String> skip, SyncLevel level) {
+    private List<String> getFileNames(Path dir, List<String> skip, SyncLevel level) {
         List<String> names = new ArrayList<String>();
         
-        if (dir.exists()) {
+        if (Files.exists(dir)) {
             getFileNames(dir, dir, skip, names, level);
         } else {
             logger.log(FINEST, "ServerSynchronizer: directory doesn''t exist: {0}", dir);
@@ -564,9 +565,9 @@ public final class ServerSynchronizer implements PostConstruct {
      * Get the mod times for the entries in dir and add them to the SyncRequest, using names relative to baseDir. If level
      * is RECURSIVE, check subdirectories and only include times for files, and empty directories.
      */
-    private int getFileNames(File dir, File baseDir, List<String> skip, List<String> names, SyncLevel level) {
+    private int getFileNames(Path dir, Path baseDir, List<String> skip, List<String> names, SyncLevel level) {
         if (level == SyncLevel.TOP) {
-            String name = baseDir.toURI().relativize(dir.toURI()).getPath();
+            String name = baseDir.toUri().relativize(dir.toUri()).getPath();
             
             // If name is a directory, it will end with "/"
             if (name.endsWith("/")) {
@@ -578,9 +579,15 @@ public final class ServerSynchronizer implements PostConstruct {
         }
         
         int cnt = 0;
-        for (String file : dir.list()) {
-            File f = new File(dir, file);
-            String name = baseDir.toURI().relativize(f.toURI()).getPath();
+        List<Path> entries;
+        try {
+            entries = Files.list(dir).collect(Collectors.toList());
+        }
+        catch (IOException ioex) {
+            return 0;
+        }
+        for (Path f : entries) {
+            String name = baseDir.toUri().relativize(f.toUri()).getPath();
             
             // If name is a directory, it will end with "/"
             if (name.endsWith("/")) {
@@ -591,7 +598,7 @@ public final class ServerSynchronizer implements PostConstruct {
                 continue;
             }
             
-            if (f.isDirectory() && level == SyncLevel.RECURSIVE) {
+            if (Files.isDirectory(f) && level == SyncLevel.RECURSIVE) {
                 int subFileCnt = getFileNames(f, baseDir, skip, names, level);
                 if (subFileCnt == 0) {
                     names.add(name);
@@ -611,36 +618,36 @@ public final class ServerSynchronizer implements PostConstruct {
     /**
      * Attach the application archive file to the payload.
      */
-    private void attachAppArchive(File file, Payload.Outbound payload) throws IOException {
+    private void attachAppArchive(Path file, Payload.Outbound payload) throws IOException {
         if (logger.isLoggable(FINER)) {
             logger.log(FINER, "ServerSynchronizer: domainRootUri {0}", domainRootUri);
-            logger.log(FINER, "ServerSynchronizer: file.toURI() {0}", file.toURI());
-            logger.log(FINER, "ServerSynchronizer: attach file {0}", domainRootUri.relativize(file.toURI()));
+            logger.log(FINER, "ServerSynchronizer: file.toURI() {0}", file.toUri());
+            logger.log(FINER, "ServerSynchronizer: attach file {0}", domainRootUri.relativize(file.toUri()));
         }
         
-        payload.attachFile("application/octet-stream", domainRootUri.relativize(file.toURI()), "configChange", file, true);
+        payload.attachFile("application/octet-stream", domainRootUri.relativize(file.toUri()), "configChange", file, true);
     }
 
     /**
      * Attach the application directory and all its contents to the payload.
      */
-    private void attachAppDir(File dir, Payload.Outbound payload) throws IOException {
+    private void attachAppDir(Path dir, Payload.Outbound payload) throws IOException {
         if (logger.isLoggable(FINER)) {
-            logger.log(FINER, "ServerSynchronizer: attach directory {0}", domainRootUri.relativize(dir.toURI()));
+            logger.log(FINER, "ServerSynchronizer: attach directory {0}", domainRootUri.relativize(dir.toUri()));
         }
         
-        if (!dir.exists()) {
+        if (!Files.exists(dir)) {
             logger.finer("ServerSynchronizer: nothing to attach");
             return;
         }
         
-        payload.requestFileReplacement("application/octet-stream", domainRootUri.relativize(dir.toURI()), "configChange", null, dir, true);
+        payload.requestFileReplacement("application/octet-stream", domainRootUri.relativize(dir.toUri()), "configChange", null, dir, true);
     }
 
     /**
      * Send requests to the client to remove the specified app directory and all the generated directories.
      */
-    private void removeApp(Application app, File base, ModTime modTime, Payload.Outbound payload) throws URISyntaxException {
+    private void removeApp(Application app, Path base, ModTime modTime, Payload.Outbound payload) throws URISyntaxException {
         if (logger.isLoggable(FINE))
             logger.log(FINE, "ServerSynchronizer: removing files for application {0} because it is no longer deployed to this instance", modTime.name);
         try {
@@ -648,7 +655,7 @@ public final class ServerSynchronizer implements PostConstruct {
             removeDir(fileOf(env.getApplicationCompileJspPath(), modTime.name), payload);
             removeDir(fileOf(env.getApplicationGeneratedXMLPath(), modTime.name), payload);
             removeDir(fileOf(env.getApplicationEJBStubPath(), modTime.name), payload);
-            removeDir(fileOf(new File(env.getApplicationStubPath(), "policy"), modTime.name), payload);
+            removeDir(fileOf(env.getApplicationStubPath().resolve("policy"), modTime.name), payload);
         } catch (IOException ioex) {
             if (logger.isLoggable(FINE)) {
                 logger.log(FINE, "ServerSynchronizer: IOException removing app {0}", modTime.name);
@@ -660,17 +667,26 @@ public final class ServerSynchronizer implements PostConstruct {
     /**
      * Request recursive removal of the specified directory.
      */
-    private void removeDir(File file, Payload.Outbound payload) throws IOException {
-        payload.requestFileRemoval(domainRootUri.relativize(file.toURI()), "configChange", null, true); // recursive removal
+    private void removeDir(Path file, Payload.Outbound payload) throws IOException {
+        payload.requestFileRemoval(domainRootUri.relativize(file.toUri()), "configChange", null, true); // recursive removal
     }
 
     /**
      * Return a File representing the URI relative to the base directory.
      */
-    private File fileOf(File base, String uri) throws URISyntaxException {
+    private Path fileOf(Path base, String uri) throws URISyntaxException {
         // have to use string concatenation to combine the relative URI
         // with the base URI because URI.resolve() ignores the last
         // component of the base URI
-        return new File(new URI(base.toURI().toString() + "/" + uri));
+        return Path.of(new URI(base.toUri().toString() + "/" + uri));
+    }
+
+    private long lastModified(Path file) {
+        try {
+            return Files.getLastModifiedTime(file).toMillis();
+        }
+        catch (IOException ioex) {
+            return 0;
+        }
     }
 }

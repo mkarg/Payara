@@ -251,7 +251,7 @@ public class DeploymentElement {
                     if (_logger.isLoggable(Level.FINE)) {
                         _logger.fine("[DeploymentElement] Exploding jar to: " + out);
                     }
-                    ModuleExploder.explodeJar(f, out);
+                    ModuleExploder.explodeJar(f.toPath(), out.toPath());
                 } else {
                     if (f.isDirectory()) { 
                         name = name + (m.isWebApp? "_war" : (m.isEJBModule? "_jar" : ".jar"));

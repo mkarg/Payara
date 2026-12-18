@@ -142,7 +142,7 @@ public class JavaClientGenerator extends ClientGenerator {
             if (!jarFile.createNewFile()) {
                 throw new RuntimeException("Unable to create new file"); //i18n
             }
-            FileUtils.deleteOnExit(jarFile);
+            FileUtils.deleteOnExit(jarFile.toPath());
             target = new JarOutputStream(Files.newOutputStream(jarFile.toPath()));
 
             addFiles(baseDirectory, target, ext);
@@ -185,7 +185,7 @@ public class JavaClientGenerator extends ClientGenerator {
             String pom = new Scanner(Thread.currentThread().getContextClassLoader().getResourceAsStream("/client/pom.template.xml")).useDelimiter("\\Z").next();
             pom = pom.replace("{{glassfish.version}}", versionString);
             File out = File.createTempFile("pom", "xml");
-            FileUtils.deleteOnExit(out);
+            FileUtils.deleteOnExit(out.toPath());
             writer = Files.newBufferedWriter(out.toPath());
             writer.write(pom);
             writer.close();

@@ -299,7 +299,7 @@ public class MetricsServiceImpl implements MetricsService, ConfigListener {
         InputStream defaultConfig = MetricsService.class.getResourceAsStream("/metrics.xml");
         MetricsMetadataConfig config = JAXB.unmarshal(defaultConfig, MetricsMetadataConfig.class);
 
-        File metricsResource = new File(serverEnv.getConfigDirPath(), "metrics.xml");
+        File metricsResource = new File(serverEnv.getConfigDirPath().toFile(), "metrics.xml");
         if (metricsResource.exists()) {
             try {
                 InputStream userMetrics = Files.newInputStream(metricsResource.toPath());

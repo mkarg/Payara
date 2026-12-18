@@ -41,6 +41,8 @@
 
 package com.sun.enterprise.server.logging.commands;
 
+import java.util.stream.Stream;
+import java.nio.file.Path;
 import com.sun.common.util.logging.LoggingConfigFactory;
 import com.sun.enterprise.config.serverbeans.Cluster;
 import com.sun.enterprise.config.serverbeans.Domain;
@@ -483,23 +485,28 @@ public class CollectLogFiles implements AdminCommand {
         //code to files to output directory
         try {
             // GLASSFISH-17627: ignore zipFile, but add files directly, similarly to zipFile
-            List<File> files = new ArrayList<File>(Arrays.asList(tempDirectory.listFiles()));
+            List<Path> files = new ArrayList<>();
+            try (Stream<Path> topLevel = Files.list(tempDirectory.toPath())) {
+                topLevel.forEach(files::add);
+            }
 
             for (int i = 0; i < files.size(); i++) {
-                File file = files.get(i);
+                Path file = files.get(i);
                 //if the file is directory, "recurse"
-                if (file.isDirectory()) {
-                    files.addAll(Arrays.asList(file.listFiles()));
+                if (Files.isDirectory(file)) {
+                    try (Stream<Path> nested = Files.list(file)) {
+                        nested.forEach(files::add);
+                    }
                     continue;
                 }
 
-                if (file.getAbsolutePath().contains(".zip")) {
+                if (file.toAbsolutePath().toString().contains(".zip")) {
                     continue;
                 }
 
                 outboundPayload.attachFile(
                     "application/octet-stream",
-                    tempDirectory.toURI().relativize(file.toURI()),
+                    tempDirectory.toPath().toUri().relativize(file.toUri()),
                     "files",
                     props,
                     file);
@@ -586,8 +593,8 @@ public class CollectLogFiles implements AdminCommand {
         }
     }
 
-    private File makingDirectory(File parent, String path, ActionReport report, String errorMsg) {
-        File targetDir = new File(parent, path);
+    private File makingDirectory(Path parent, String path, ActionReport report, String errorMsg) {
+        File targetDir = parent.resolve(path).toFile();
         boolean created = false;
         if (!targetDir.exists()) {
             created = targetDir.mkdir();

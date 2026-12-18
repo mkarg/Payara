@@ -559,7 +559,7 @@ public class RepositoryManager extends MasterPasswordFileManager {
 
         FileUtils.copy(layout.getHttpBcArchiveSource(), layout.getHttpBcArchiveDestination());
 
-        ZipFile zf = new ZipFile(layout.getHttpBcArchiveSource(), layout.getHttpBcInstallRoot());
+        ZipFile zf = new ZipFile(layout.getHttpBcArchiveSource().toPath(), layout.getHttpBcInstallRoot().toPath());
         zf.explode();
     }
 
@@ -574,7 +574,7 @@ public class RepositoryManager extends MasterPasswordFileManager {
     public void createJavaEESEInstallRoot(PEFileLayout layout) throws Exception {
         FileUtils.copy(layout.getJavaEESEArchiveSource(), layout.getJavaEESEArchiveDestination());
 
-        ZipFile zf = new ZipFile(layout.getJavaEESEArchiveSource(), layout.getJavaEESEInstallRoot());
+        ZipFile zf = new ZipFile(layout.getJavaEESEArchiveSource().toPath(), layout.getJavaEESEInstallRoot().toPath());
         zf.explode();
     }
 
@@ -587,7 +587,7 @@ public class RepositoryManager extends MasterPasswordFileManager {
     public void createWSDLSLInstallRoot(PEFileLayout layout) throws Exception {
         FileUtils.copy(layout.getWSDLSLArchiveSource(), layout.getWSDLSLArchiveDestination());
 
-        ZipFile zf = new ZipFile(layout.getWSDLSLArchiveSource(), layout.getWSDLSLInstallRoot());
+        ZipFile zf = new ZipFile(layout.getWSDLSLArchiveSource().toPath(), layout.getWSDLSLInstallRoot().toPath());
         zf.explode();
 
     }

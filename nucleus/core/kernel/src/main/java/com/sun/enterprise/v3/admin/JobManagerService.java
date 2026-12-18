@@ -392,8 +392,7 @@ public class JobManagerService implements JobManager, PostConstruct, EventListen
 
     @Override
     public void postConstruct() {
-        jobsFile =
-                new File(serverEnvironment.getConfigDirPath(),JOBS_FILE);
+        jobsFile = serverEnvironment.getConfigDirPath().resolve(JOBS_FILE).toFile();
 
         pool = executorFactory.provide();
 

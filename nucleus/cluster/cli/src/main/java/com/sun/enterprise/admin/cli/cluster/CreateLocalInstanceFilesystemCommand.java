@@ -49,7 +49,6 @@ import org.glassfish.api.admin.CommandException;
 import org.glassfish.hk2.api.PerLookup;
 import org.jvnet.hk2.annotations.Service;
 
-import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -93,9 +92,9 @@ public class CreateLocalInstanceFilesystemCommand extends LocalInstanceCommand {
     String DASProtocol;
     boolean dasIsSecure;
 
-    private File agentConfigDir = null;
-    private File dasPropsFile = null;
-    private File nodePropsFile = null;
+    private java.nio.file.Path agentConfigDir = null;
+    private java.nio.file.Path dasPropsFile = null;
+    private java.nio.file.Path nodePropsFile = null;
     private Properties dasProperties;
     private Properties nodeProperties;
     protected boolean setDasDefaultsOnly = false;
@@ -111,12 +110,12 @@ public class CreateLocalInstanceFilesystemCommand extends LocalInstanceCommand {
 
         super.validate();
 
-        String agentPath = "agent" + File.separator + "config";
-        agentConfigDir = new File(nodeDirChild, agentPath);
-        dasPropsFile = new File(agentConfigDir, "das.properties");
-        nodePropsFile = new File(agentConfigDir, "node.properties");
+        String agentPath = "agent/config";
+        agentConfigDir = nodeDirChild.resolve(agentPath);
+        dasPropsFile = agentConfigDir.resolve("das.properties");
+        nodePropsFile = agentConfigDir.resolve("node.properties");
 
-        if (dasPropsFile.isFile()) {
+        if (dasPropsFile != null && Files.isRegularFile(dasPropsFile)) {
             //Issue GLASSFISH-15263
             //Don't validate for localhost - can't tell if it's user specified or default.
             //Just use what's in das.properties so user doesn't have to specify --host
@@ -127,7 +126,7 @@ public class CreateLocalInstanceFilesystemCommand extends LocalInstanceCommand {
             }
             setDasDefaults(dasPropsFile);
             if (!setDasDefaultsOnly) {
-                String nodeDirChildName = nodeDirChild != null ? nodeDirChild.getName() : "";
+                String nodeDirChildName = nodeDirChild != null ? nodeDirChild.getFileName().toString() : "";
                 String nodeName = node != null ? node : nodeDirChildName;
                 if (!programOpts.isTerse()) {
                     logger.info(Strings.get("Instance.existingDasPropertiesWarning", programOpts.getHost(), "" + programOpts.getPort(), nodeName));
@@ -154,10 +153,12 @@ public class CreateLocalInstanceFilesystemCommand extends LocalInstanceCommand {
 
     private int createDirectories() throws CommandException {
         boolean createDirsComplete = false;
-        File badfile = null;
+        java.nio.file.Path badfile = null;
         while (badfile == null && !createDirsComplete) {
-            if (!agentConfigDir.isDirectory()) {
-                if (!agentConfigDir.mkdirs()) {
+            if (!Files.isDirectory(agentConfigDir)) {
+                try {
+                    Files.createDirectories(agentConfigDir);
+                } catch (IOException e) {
                     badfile = agentConfigDir;
                 }
             }
@@ -173,13 +174,13 @@ public class CreateLocalInstanceFilesystemCommand extends LocalInstanceCommand {
     private void writeProperties() throws CommandException {
         String filename = "";
         try {
-            filename = dasPropsFile.getName();
-            if (!dasPropsFile.isFile()) {
+            filename = dasPropsFile.getFileName().toString();
+            if (!Files.isRegularFile(dasPropsFile)) {
                 writeDasProperties();
             }
 
-            filename = nodePropsFile.getName();
-            if (!nodePropsFile.isFile()) {
+            filename = nodePropsFile.getFileName().toString();
+            if (!Files.isRegularFile(nodePropsFile)) {
                 writeNodeProperties();
             }
         } catch (IOException ex) {
@@ -188,25 +189,31 @@ public class CreateLocalInstanceFilesystemCommand extends LocalInstanceCommand {
     }
 
     private void writeDasProperties() throws IOException {
-        if (dasPropsFile.createNewFile()) {
-            dasProperties = new Properties();
-            dasProperties.setProperty(K_DAS_HOST, DASHost);
-            dasProperties.setProperty(K_DAS_PORT, String.valueOf(DASPort));
-            dasProperties.setProperty(K_DAS_IS_SECURE, String.valueOf(dasIsSecure));
-            dasProperties.setProperty(K_DAS_PROTOCOL, DASProtocol);
-            try (OutputStream fos = Files.newOutputStream(dasPropsFile.toPath())) {
-                dasProperties.store(fos, Strings.get("Instance.dasPropertyComment"));
-            }
+        try {
+            Files.createFile(dasPropsFile);
+        } catch (java.nio.file.FileAlreadyExistsException e) {
+            return;
+        }
+        dasProperties = new Properties();
+        dasProperties.setProperty(K_DAS_HOST, DASHost);
+        dasProperties.setProperty(K_DAS_PORT, String.valueOf(DASPort));
+        dasProperties.setProperty(K_DAS_IS_SECURE, String.valueOf(dasIsSecure));
+        dasProperties.setProperty(K_DAS_PROTOCOL, DASProtocol);
+        try (OutputStream fos = Files.newOutputStream(dasPropsFile)) {
+            dasProperties.store(fos, Strings.get("Instance.dasPropertyComment"));
         }
     }
 
     private void writeNodeProperties() throws IOException {
-        if (nodePropsFile.createNewFile()) {
-            nodeProperties = new Properties();
-            nodeProperties.setProperty(K_DOCKER_NODE, dockerNode.toString());
-            try (OutputStream fos = Files.newOutputStream(nodePropsFile.toPath())) {
-                nodeProperties.store(fos, Strings.get("Instance.nodePropertyComment"));
-            }
+        try {
+            Files.createFile(nodePropsFile);
+        } catch (java.nio.file.FileAlreadyExistsException e) {
+            return;
+        }
+        nodeProperties = new Properties();
+        nodeProperties.setProperty(K_DOCKER_NODE, dockerNode.toString());
+        try (OutputStream fos = Files.newOutputStream(nodePropsFile)) {
+            nodeProperties.store(fos, Strings.get("Instance.nodePropertyComment"));
         }
     }
 

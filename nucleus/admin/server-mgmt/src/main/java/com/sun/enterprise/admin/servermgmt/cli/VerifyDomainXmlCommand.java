@@ -41,6 +41,7 @@
 package com.sun.enterprise.admin.servermgmt.cli;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.net.URL;
 
 import com.sun.enterprise.config.serverbeans.Domain;
@@ -91,7 +92,7 @@ public final class VerifyDomainXmlCommand extends LocalDomainCommand {
     protected int executeCommand()
             throws CommandException, CommandValidationException {
 
-        File domainXMLFile = getDomainXml();
+        Path domainXMLFile = getDomainXml();
         logger.log(Level.FINER, "Domain XML file = {0}", domainXMLFile);
         try {
             // get the list of JAR files from the modules directory
@@ -119,7 +120,7 @@ public final class VerifyDomainXmlCommand extends LocalDomainCommand {
             ServiceLocator serviceLocator = registry.createServiceLocator("default");
 
             ConfigParser parser = new ConfigParser(serviceLocator);
-            URL domainURL = domainXMLFile.toURI().toURL();
+            URL domainURL = domainXMLFile.toUri().toURL();
             DomDocument doc = parser.parse(domainURL);
             Dom domDomain = doc.getRoot();
             Domain domain = domDomain.createProxy(Domain.class);            

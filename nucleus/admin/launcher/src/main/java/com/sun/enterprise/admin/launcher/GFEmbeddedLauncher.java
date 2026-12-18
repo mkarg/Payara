@@ -47,7 +47,9 @@ import com.sun.enterprise.universal.xml.MiniXmlParser;
 import com.sun.enterprise.universal.xml.MiniXmlParserException;
 import com.sun.enterprise.util.HostAndPort;
 import com.sun.enterprise.util.io.FileUtils;
-import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 /**
@@ -57,11 +59,11 @@ import java.util.*;
 class GFEmbeddedLauncher extends GFLauncher {
     
     private boolean setup = false;
-    private File gfeJar;
-    private File runServerJar;
-    private File installDir;
-    private File javaExe;
-    private File domainDir;
+    private Path gfeJar;
+    private Path runServerJar;
+    private Path installDir;
+    private Path javaExe;
+    private Path domainDir;
     private String javaDbClassPath;
     private String logFilename;
     private static final String GFE_RUNSERVER_JAR = "GFE_RUNSERVER_JAR";
@@ -98,7 +100,7 @@ class GFEmbeddedLauncher extends GFLauncher {
     }
 
     @Override
-    List<File> getMainClasspath() throws GFLauncherException {
+    List<Path> getMainClasspath() throws GFLauncherException {
         throw new GFLauncherException("not needed?!?");
     }
 
@@ -139,24 +141,22 @@ class GFEmbeddedLauncher extends GFLauncher {
         GFLauncherInfo info = getInfo();
 
         try {
-            File parent = info.getDomainParentDir();
+            Path parent = info.getDomainParentDir();
             String domainName = info.getDomainName();
             String instanceName = info.getInstanceName();
 
             if (instanceName == null)
                 instanceName = "server";
 
-            File dom = new File(parent, domainName);
-            File theConfigDir = new File(dom, "config");
-            File dx = new File(theConfigDir, "domain.xml");
+            Path dom = parent.resolve(domainName);
+            Path theConfigDir = dom.resolve("config");
+            Path dx = theConfigDir.resolve("domain.xml");
             info.setConfigDir(theConfigDir);
 
-            info.setDomainRootDir(new File(System.getenv(INSTALL_HOME)));
+            info.setDomainRootDir(Path.of(System.getenv(INSTALL_HOME)));
             MiniXmlParser parser = new MiniXmlParser(dx, instanceName);
             info.setAdminAddresses(parser.getAdminAddresses());
-            File logFile = new File(dom, "logs");
-            logFile = new File(logFile, "server.log");
-            logFilename = logFile.getAbsolutePath();
+            logFilename = dom.resolve("logs").resolve("server.log").toAbsolutePath().toString();
 
         }
         catch (Exception e) {
@@ -191,9 +191,9 @@ class GFEmbeddedLauncher extends GFLauncher {
 
     @Override
     void setClasspath() {
-        String classPath = gfeJar.getPath() + File.pathSeparator + javaDbClassPath;
+        String classPath = gfeJar + java.io.File.pathSeparator + javaDbClassPath;
         if (runServerJar != null) {
-            classPath = classPath + File.pathSeparator + runServerJar.getPath();
+            classPath = classPath + java.io.File.pathSeparator + runServerJar.toString();
         }
         setClasspath(classPath);
     }
@@ -202,16 +202,16 @@ class GFEmbeddedLauncher extends GFLauncher {
     void setCommandLine() throws GFLauncherException {
         List<String> cmdLine = getCommandLine();
         cmdLine.clear();
-        cmdLine.add(javaExe.getPath());
+        cmdLine.add(javaExe.toString());
         addThreadDump(cmdLine);
         cmdLine.add("-cp");
         cmdLine.add(getClasspath());
         addDebug(cmdLine);
         cmdLine.add(getMainClass());
         cmdLine.add("--installdir");
-        cmdLine.add(installDir.getPath());
+        cmdLine.add(installDir.toString());
         cmdLine.add("--instancedir");
-        cmdLine.add(domainDir.getPath());
+        cmdLine.add(domainDir.toString());
         cmdLine.add("--autodelete");
         cmdLine.add("false");
         cmdLine.add("--autodeploy");
@@ -233,8 +233,8 @@ class GFEmbeddedLauncher extends GFLauncher {
     }
 
     private void addThreadDump(List<String> cmdLine) {
-        File logDir = new File(domainDir, "logs");
-        File jvmLogFile = new File(logDir, "jvm.log");
+        Path logDir = domainDir.resolve("logs");
+        Path jvmLogFile = logDir.resolve("jvm.log");
 
         // bnevins :
         // warning these are the only order-dependent JVM options that I know about
@@ -242,7 +242,7 @@ class GFEmbeddedLauncher extends GFLauncher {
 
         cmdLine.add("-XX:+UnlockDiagnosticVMOptions");
         cmdLine.add("-XX:+LogVMOutput");
-        cmdLine.add("-XX:LogFile="      + jvmLogFile.getPath());
+        cmdLine.add("-XX:LogFile="      + jvmLogFile.toString());
     }
 
     private void setupFromEnv() throws GFLauncherException {
@@ -258,9 +258,9 @@ class GFEmbeddedLauncher extends GFLauncher {
     private void setupDomainDir() throws GFLauncherException {
         String domainDirName = getInfo().getDomainName();
         domainDir = getInfo().getDomainParentDir();
-        domainDir = new File(domainDir, domainDirName);
+        domainDir = domainDir.resolve(domainDirName);
 
-        if (!FileUtils.mkdirsMaybe(domainDir))
+        if (!FileUtils.mkdirsMaybe(domainDir.toFile()))
             throw new GFLauncherException("Can not create directory: " + domainDir);
 
         domainDir = SmartFile.sanitize(domainDir);
@@ -274,18 +274,18 @@ class GFEmbeddedLauncher extends GFLauncher {
         if (!GFLauncherUtils.ok(jdkDirName)) {
             throw new GFLauncherException(err);
         }
-        File jdkDir = new File(jdkDirName);
+        Path jdkDir = Path.of(jdkDirName);
 
-        if (!jdkDir.isDirectory())
+        if (!Files.isDirectory(jdkDir))
             throw new GFLauncherException(err);
 
-        if (File.separatorChar == '\\') {
-            javaExe = new File(jdkDir, "bin/java.exe");
+        if (java.io.File.separatorChar == '\\') {
+            javaExe = jdkDir.resolve("bin/java.exe");
         } else {
-            javaExe = new File(jdkDir, "bin/java");
+            javaExe = jdkDir.resolve("bin/java");
         }
         
-        if (!javaExe.isFile()) {
+        if (!Files.isRegularFile(javaExe)) {
             throw new GFLauncherException(err);
         }
 
@@ -301,9 +301,9 @@ class GFEmbeddedLauncher extends GFLauncher {
         if (!GFLauncherUtils.ok(installDirName))
             throw new GFLauncherException(err);
 
-        installDir = new File(installDirName);
+        installDir = Path.of(installDirName);
 
-        if(!FileUtils.mkdirsMaybe(installDir))
+        if(!FileUtils.mkdirsMaybe(installDir.toFile()))
             throw new GFLauncherException(err);
 
         installDir = SmartFile.sanitize(installDir);
@@ -318,9 +318,16 @@ class GFEmbeddedLauncher extends GFLauncher {
         if (!GFLauncherUtils.ok(gfeJarName))
             throw new GFLauncherException(err);
 
-        gfeJar = new File(gfeJarName);
+        gfeJar = Path.of(gfeJarName);
 
-        if (!gfeJar.isFile() || gfeJar.length() < 1000000L) {
+        long gfeJarSize = -1;
+        try {
+            gfeJarSize = Files.size(gfeJar);
+        }
+        catch (IOException e) {
+            // fall through -- size check will fail below
+        }
+        if (!Files.isRegularFile(gfeJar) || gfeJarSize < 1000000L) {
             throw new GFLauncherException(err);
         }
 
@@ -335,9 +342,9 @@ class GFEmbeddedLauncher extends GFLauncher {
             if (!GFLauncherUtils.ok(runServerJarName)) {
                 throw new GFLauncherException(err);
             }
-            runServerJar = new File(runServerJarName);
+            runServerJar = Path.of(runServerJarName);
 
-            if (!runServerJar.isFile()){
+            if (!Files.isRegularFile(runServerJar)){
                 throw new GFLauncherException(err);
             }
             
@@ -351,25 +358,25 @@ class GFEmbeddedLauncher extends GFLauncher {
         //  * install-dir/h2db/bin
         //  * install-dir/../h2db/bin/
 
-        String relPath = "h2db/bin/";
-        File h2Bin = new File(installDir, relPath);
+        String relPath = "h2db/bin";
+        Path h2Bin = installDir.resolve(relPath);
 
-        if(!h2Bin.isDirectory()) {
-            h2Bin = new File(installDir.getParentFile(), relPath);
+        if(!Files.isDirectory(h2Bin)) {
+            h2Bin = installDir.getParent().resolve(relPath);
         }
 
-        if(!h2Bin.isDirectory()) {
+        if(!Files.isDirectory(h2Bin)) {
             throw new GFLauncherException("Could not find the JavaDB lib directory.");
         }
         // we have a valid directory.  Let's verify the right jars are there!
 
         StringBuilder javaDbClassPathBuilder = new StringBuilder();
-            File h2File = new File(h2Bin, H2_FILE);
+            Path h2File = h2Bin.resolve(H2_FILE);
 
-            javaDbClassPathBuilder.append(File.pathSeparator);
-            javaDbClassPathBuilder.append(h2File.getPath());
+            javaDbClassPathBuilder.append(java.io.File.pathSeparator);
+            javaDbClassPathBuilder.append(h2File.toString());
 
-            if(!h2File.exists()) {
+            if(!Files.exists(h2File)) {
                 throw new GFLauncherException("Could not find the JavaDB jar: " + h2File);
             }
 

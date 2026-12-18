@@ -127,7 +127,7 @@ public class SetAzureSecretsConfigSourceConfigurationCommand extends BaseSetConf
                 throw new PropertyVetoException("Private Key file not found", new PropertyChangeEvent(configuration, "privateKeyFile", null, privateKeyFile));
             }
             try {
-                Path configDirPath = env.getConfigDirPath().toPath();
+                Path configDirPath = env.getConfigDirPath();
                 Path output = Files.copy(privateKeyFile.toPath(), configDirPath.resolve(privateKeyFile.getName()),
                         StandardCopyOption.REPLACE_EXISTING);
                 configuration.setPrivateKeyFilePath(configDirPath.relativize(output).toString());

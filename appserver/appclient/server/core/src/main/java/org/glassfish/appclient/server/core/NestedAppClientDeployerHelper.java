@@ -236,7 +236,7 @@ public class NestedAppClientDeployerHelper extends AppClientDeployerHelper {
 
     @Override
     public File rootForSignedFilesInApp() {
-        return new File(dc().getScratchDir("xml").getParentFile(), "signed/");
+        return new File(dc().getScratchDir("xml").toFile().getParentFile(), "signed/");
     }
 
     @Override
@@ -537,7 +537,7 @@ public class NestedAppClientDeployerHelper extends AppClientDeployerHelper {
 
     @Override
     public URI facadeServerURI(DeploymentContext dc) {
-        File genXMLDir = dc.getScratchDir("xml");
+        File genXMLDir = dc.getScratchDir("xml").toFile();
         return genXMLDir.toURI().resolve(relativeFacadeURI(dc));
     }
 
@@ -575,7 +575,7 @@ public class NestedAppClientDeployerHelper extends AppClientDeployerHelper {
 
     @Override
     public URI groupFacadeServerURI(DeploymentContext dc) {
-        File genXMLDir = dc.getScratchDir("xml").getParentFile();
+        File genXMLDir = dc.getScratchDir("xml").toFile().getParentFile();
         return genXMLDir.toURI().resolve(relativeGroupFacadeURI(dc));
     }
 
@@ -632,9 +632,9 @@ public class NestedAppClientDeployerHelper extends AppClientDeployerHelper {
          * the generated directory.
          */
         if (m.matches()) {
-            result = new File(dc.getScratchDir("xml"), m.group(1) + "." + m.group(2)).toURI();
+            result = new File(dc.getScratchDir("xml").toFile(), m.group(1) + "." + m.group(2)).toURI();
         } else if ( ! userProvidedJarFile.exists())  {
-            result = new File(dc.getScratchDir("xml"), appClientURIWithinEAR).toURI();
+            result = new File(dc.getScratchDir("xml").toFile(), appClientURIWithinEAR).toURI();
         } else {
             result = userProvidedJarFile.toURI();
         }

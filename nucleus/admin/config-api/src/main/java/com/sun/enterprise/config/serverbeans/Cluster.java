@@ -75,6 +75,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.beans.PropertyVetoException;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -782,8 +783,8 @@ public interface Cluster extends ConfigBeanProxy, PropertyBag, Named, SystemProp
 
 
             try {
-                File configConfigDir = new File(env.getConfigDirPath(), config.getName());
-                FileUtils.whack(configConfigDir);
+                Path configConfigDir = env.getConfigDirPath().resolve(config.getName());
+                FileUtils.whack(configConfigDir.toFile());
             }
             catch(Exception e) {
                 // no big deal - just ignore

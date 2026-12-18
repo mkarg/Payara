@@ -168,8 +168,8 @@ public class JWSAdapterManager implements PostConstruct {
         iiopService = config.getExtensionByType(IiopService.class);
         umbrellaRoot = new File(installRootURI).getParentFile();
         umbrellaRootURI = umbrellaRoot.toURI();
-        systemLevelSignedJARsRoot = new File(serverEnv.getInstanceRoot(), JWS_SIGNED_SYSTEM_JARS_ROOT);
-        domainLevelSignedJARsRoot = new File(serverEnv.getInstanceRoot(), JWS_SIGNED_DOMAIN_JARS_ROOT);
+        systemLevelSignedJARsRoot = new File(serverEnv.getInstanceRoot().toFile(), JWS_SIGNED_SYSTEM_JARS_ROOT);
+        domainLevelSignedJARsRoot = new File(serverEnv.getInstanceRoot().toFile(), JWS_SIGNED_DOMAIN_JARS_ROOT);
     }
 
     public static String signingAlias(final DeploymentContext dc) {
@@ -209,7 +209,7 @@ public class JWSAdapterManager implements PostConstruct {
             AppClientHTTPAdapter sysAdapter = new AppClientHTTPAdapter(
                     NamingConventions.JWSAPPCLIENT_SYSTEM_PREFIX,
                     new Properties(),
-                    serverEnv.getInstanceRoot(),
+                    serverEnv.getInstanceRoot().toFile(),
                     new File(installRootURI),
                     iiopService,
                     orbFactory);
@@ -433,7 +433,7 @@ public class JWSAdapterManager implements PostConstruct {
         final AppClientHTTPAdapter adapter = new AppClientHTTPAdapter(
                 contextRoot, staticContent,
                 dynamicContent, tokens,
-                serverEnv.getInstanceRoot(),
+                serverEnv.getInstanceRoot().toFile(),
                 new File(installRootURI),
                 iiopService,
                 orbFactory);

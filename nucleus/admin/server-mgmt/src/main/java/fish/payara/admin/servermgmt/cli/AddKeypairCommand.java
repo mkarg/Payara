@@ -98,15 +98,15 @@ public class AddKeypairCommand extends LocalDomainCommand {
 
 		Path privKeyFile = Path.of(pkcs8PrivateKeyPath);
 		try {
-			File destKeyStore = getKeyStoreFile();
+			Path destKeyStore = getKeyStoreFile();
 			try (InputStream privIn = Files.newInputStream(privKeyFile)) {
 				PrivateKey privKey = keyManager.readPlainPKCS8PrivateKey(privIn, "RSA");
 				Collection<? extends Certificate> certChain = keyManager.readPemCertificateChain(new File(certPath));
 				String mp = getMasterPassword();
-				keyManager.addKeyPair(destKeyStore, "JKS",
+				keyManager.addKeyPair(destKeyStore.toFile(), "JKS",
 						mp.toCharArray(), privKey, certChain.toArray(new Certificate[1]), destAlias);
 				logger.fine(() -> MessageFormat.format("Private key with alias [{0}] added to keystore {1}.",
-						new Object[]{destAlias, destKeyStore.getAbsolutePath()}));
+						new Object[]{destAlias, destKeyStore.toAbsolutePath()}));
 			} catch (IOException | NoSuchAlgorithmException | KeyStoreException ex) {
 				Logger.getLogger(AddKeypairCommand.class.getName()).log(Level.SEVERE, null, ex);
 				throw new CommandException(ex.getLocalizedMessage());

@@ -101,7 +101,7 @@ public class LibrariesTldProvider implements TldProvider, PostConstruct {
     }
  
     public void postConstruct() {
-        File[] domainLibJars = serverEnvironment.getLibPath().listFiles(
+        File[] domainLibJars = serverEnvironment.getLibPath().toFile().listFiles(
                 new FileFilter() {
                     public boolean accept(File path) {
                         return (path.isFile() && path.getName().endsWith(".jar"));

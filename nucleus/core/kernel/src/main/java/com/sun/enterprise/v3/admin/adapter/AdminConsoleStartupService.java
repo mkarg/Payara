@@ -43,7 +43,8 @@ package com.sun.enterprise.v3.admin.adapter;
 
 
 import com.sun.enterprise.config.serverbeans.*;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.io.IOException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -150,10 +151,10 @@ public class AdminConsoleStartupService implements  PostConstruct {
     }
 
     private long getTimeStamp() throws IOException {
-        File f = new File(env.getConfigDirPath(), ".consolestate");
-        if (!f.exists())
+        Path f = env.getConfigDirPath().resolve(".consolestate");
+        if (!Files.exists(f))
             return 0L;
-        return f.lastModified();
+        return Files.getLastModifiedTime(f).toMillis();
     }
 
 

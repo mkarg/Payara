@@ -86,7 +86,7 @@ class ZipStorage {
         String zipName = FileUtils.safeGetCanonicalPath(request.backupFile);
         String domainDirName = FileUtils.safeGetCanonicalPath(backupFileDir);
         
-        FileListerRelative lister = new FileListerRelative(backupFileDir);
+        FileListerRelative lister = new FileListerRelative(backupFileDir.toPath());
         lister.keepEmptyDirectories(); // we want to restore any empty directories too!
         String[] files = lister.getFiles();
         

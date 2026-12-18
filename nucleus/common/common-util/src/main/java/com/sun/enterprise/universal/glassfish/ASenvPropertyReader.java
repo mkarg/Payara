@@ -46,6 +46,7 @@ import com.sun.enterprise.util.net.NetUtils;
 import java.io.*;
 import java.util.*;
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static com.sun.enterprise.util.SystemPropertyConstants.*;
 
@@ -77,7 +78,7 @@ public class ASenvPropertyReader {
      * unit test classes that are not running from an official installation.
      * @param installDir The Glassfish installation directory
      */
-    public ASenvPropertyReader(File installDir)
+    public ASenvPropertyReader(Path installDir)
     {
         synchronized (propsMap) {
             try {
@@ -133,18 +134,18 @@ public class ASenvPropertyReader {
         // If we find a token in a set property, this is set to true.
         boolean foundToken = false;
 
-        ASenvMap(File installDir) {
-            put(INSTALL_ROOT_PROPERTY, installDir.getPath());
-            File configDir = SmartFile.sanitize(new File(installDir, "config"));
-            put(CONFIG_ROOT_PROPERTY, configDir.getPath());
+        ASenvMap(Path installDir) {
+            put(INSTALL_ROOT_PROPERTY, installDir.toString());
+            Path configDir = SmartFile.sanitize(installDir.resolve("config"));
+            put(CONFIG_ROOT_PROPERTY, configDir.toString());
             setProperties(configDir);
             postProcess(configDir);
             // Product root is defined to be the parent of the install root.
             // While tempting to just use installDir.getParent() we go through
             // these gyrations just in case setProperties() changed the value
             // of the INSTALL_ROOT_PROPERTY property.
-            File installRoot = new File(super.get(INSTALL_ROOT_PROPERTY));
-            put(PRODUCT_ROOT_PROPERTY, installRoot.getParent());
+            Path installRoot = Path.of(super.get(INSTALL_ROOT_PROPERTY));
+            put(PRODUCT_ROOT_PROPERTY, installRoot.getParent().toString());
         }
 
         @Override
@@ -200,7 +201,7 @@ public class ASenvPropertyReader {
          * 2) change env. variables to either the actual values in the environment
          *  or to another prop in asenv
          */
-        private void postProcess(File configDir) {
+        private void postProcess(Path configDir) {
             if (foundToken) {
                 final Map<String, String> env = System.getenv();
                 //put env props in first
@@ -224,25 +225,25 @@ public class ASenvPropertyReader {
                     // /x/y/../z
                     // ../x/y/../z
 
-                    File f;
+                    Path f;
                     if (value.startsWith(".")) {
-                        f = SmartFile.sanitize(new File(configDir, value));
+                        f = SmartFile.sanitize(configDir.resolve(value));
                     }
                     else {
-                        f = SmartFile.sanitize(new File(value));
+                        f = SmartFile.sanitize(Path.of(value));
                     }
 
-                    put(key, f.getPath());
+                    put(key, f.toString());
                 }
             }
         }
 
-        private void setProperties(File configDir) {
+        private void setProperties(Path configDir) {
             //Read in asenv.conf/bat and set system properties accordingly
-            File asenv = new File(configDir,
+            Path asenv = configDir.resolve(
                     GFLauncherUtils.isWindows() ? WINDOWS_ASENV_FILENAME : UNIX_ASENV_FILENAME);
 
-            try (BufferedReader reader = Files.newBufferedReader(asenv.toPath())) {
+            try (BufferedReader reader = Files.newBufferedReader(asenv)) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     setProperty(line);
@@ -326,7 +327,7 @@ public class ASenvPropertyReader {
 
             if (isValidJavaRoot(javaRootName))
             {
-                javaRootName = SmartFile.sanitize(new File(javaRootName)).getPath();
+                javaRootName = SmartFile.sanitize(Path.of(javaRootName)).toString();
                 return javaRootName;
             }
             // try java.home with ../
@@ -335,7 +336,7 @@ public class ASenvPropertyReader {
 
             if (isValidJavaRoot(javaRootName))
             {
-                javaRootName = SmartFile.sanitize(new File(javaRootName)).getPath();
+                javaRootName = SmartFile.sanitize(Path.of(javaRootName)).toString();
                 return javaRootName;
             }
 
@@ -344,7 +345,7 @@ public class ASenvPropertyReader {
 
             if (isValidJavaRoot(javaRootName))
             {
-                javaRootName = SmartFile.sanitize(new File(javaRootName)).getPath();
+                javaRootName = SmartFile.sanitize(Path.of(javaRootName)).toString();
                 return javaRootName;
             }
             // TODO - should this be an Exception?  A log message?
@@ -356,14 +357,14 @@ public class ASenvPropertyReader {
                 return false;
 
             // look for ${javaRootName}/bin/java[.exe]
-            File f = new File(javaRootName);
+            Path f = Path.of(javaRootName);
 
             if (GFLauncherUtils.isWindows())
-                f = new File(f, "bin/java.exe");
+                f = f.resolve("bin/java.exe");
             else
-                f = new File(f, "bin/java");
+                f = f.resolve("bin/java");
 
-            return f.exists();
+            return Files.exists(f);
         }
 
     }
@@ -387,6 +388,6 @@ public class ASenvPropertyReader {
      * will share the same map. The key to the propsMap is the install dir that
      * is passed to the constructor.
      */
-    private static final HashMap<File, ASenvMap> propsMap = new HashMap<File, ASenvMap>();
+    private static final HashMap<Path, ASenvMap> propsMap = new HashMap<Path, ASenvMap>();
     private ASenvMap props;
 }

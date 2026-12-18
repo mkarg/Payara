@@ -258,7 +258,7 @@ public class AutoDeployer {
 
     private synchronized File domainRoot() {
         if (domainRoot == null) {
-            domainRoot = serviceLocator.getService(ServerEnvironment.class).getInstanceRoot();
+            domainRoot = serviceLocator.getService(ServerEnvironment.class).getInstanceRoot().toFile();
         }
         
         return domainRoot;

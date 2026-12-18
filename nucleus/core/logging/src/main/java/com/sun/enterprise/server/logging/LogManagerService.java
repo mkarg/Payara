@@ -345,7 +345,7 @@ public class LogManagerService implements PostConstruct, PreDestroy, org.glassfi
 
         if (targetServer != null) {
             if (targetServer.isDas()) {
-                file = new File(env.getConfigDirPath(), ServerEnvironmentImpl.kLoggingPropertiesFileName);
+                file = env.getConfigDirPath().resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName).toFile();
             } else if (targetServer.getCluster() != null) {
                 String pathForLogging = env.getConfigDirPath() + File.separator + targetServer.getCluster().getConfigRef();
                 File dirForLogging = new File(pathForLogging);
@@ -359,10 +359,10 @@ public class LogManagerService implements PostConstruct, PreDestroy, org.glassfi
                 file = new File(dirForLogging, ServerEnvironmentImpl.kLoggingPropertiesFileName);
 
             } else {
-                file = new File(env.getConfigDirPath(), ServerEnvironmentImpl.kLoggingPropertiesFileName);
+                file = env.getConfigDirPath().resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName).toFile();
             }
         } else {
-            file = new File(env.getConfigDirPath(), ServerEnvironmentImpl.kLoggingPropertiesFileName);
+            file = env.getConfigDirPath().resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName).toFile();
         }
         return file;
     }
@@ -393,7 +393,7 @@ public class LogManagerService implements PostConstruct, PreDestroy, org.glassfi
             String rootFolder = env.getProps().get(com.sun.enterprise.util.SystemPropertyConstants.INSTALL_ROOT_PROPERTY);
             String templateDir = rootFolder + File.separator + "lib" + File.separator + "templates";
             File src = new File(templateDir, ServerEnvironmentImpl.kLoggingPropertiesFileName);
-            File dest = new File(env.getConfigDirPath(), ServerEnvironmentImpl.kLoggingPropertiesFileName);
+            File dest = env.getConfigDirPath().resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName).toFile();
 
             System.out.println("\n\n\n#!## LogManagerService.postConstruct : rootFolder=" +rootFolder);
             System.out.println("#!## LogManagerService.postConstruct : templateDir=" +templateDir);
@@ -403,7 +403,7 @@ public class LogManagerService implements PostConstruct, PreDestroy, org.glassfi
             if (!loggingPropertiesFile.exists()) {
                 LOGGER.log(Level.FINE, "{0} not found, creating new file from template.", loggingPropertiesFile.getAbsolutePath());
                 FileUtils.copy(src, dest);
-                loggingPropertiesFile = new File(env.getConfigDirPath(), ServerEnvironmentImpl.kLoggingPropertiesFileName);
+                loggingPropertiesFile = env.getConfigDirPath().resolve(ServerEnvironmentImpl.kLoggingPropertiesFileName).toFile();
             }
 
             logMgr.readConfiguration();

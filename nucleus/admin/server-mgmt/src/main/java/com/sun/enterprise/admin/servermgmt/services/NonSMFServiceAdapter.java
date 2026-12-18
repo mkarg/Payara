@@ -44,6 +44,7 @@ import com.sun.enterprise.universal.PropertiesDecoder;
 import com.sun.enterprise.util.io.ServerDirs;
 import java.io.*;
 import java.util.Map;
+import java.nio.file.Path;
 
 /**
  * The original implementation of Services had serious design problems.  The Service interface
@@ -129,13 +130,13 @@ public abstract class NonSMFServiceAdapter extends ServiceAdapter {
     //////////////  pkg-private //////////////////////////////////////////
     //////////////////////////////////////////////////////////////////////
 
-    File getTemplateFile() {
+    Path getTemplateFile() {
         return templateFile;
     }
 
     void setTemplateFile(String name) {
-        templateFile = new File(info.libDir, "install/templates/" + name);
+        templateFile = info.libDir.resolve("install/templates/" + name);
     }
     private String flattenedServicePropertes;
-    private File templateFile;
+    private Path templateFile;
 }

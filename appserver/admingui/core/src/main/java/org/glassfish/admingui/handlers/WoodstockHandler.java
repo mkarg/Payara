@@ -182,7 +182,7 @@ public class WoodstockHandler {
                     prefix = prefix + new SecureRandom().nextInt(100000);
                 }
                 tmpFile = File.createTempFile(prefix, suffix);
-                FileUtils.deleteOnExit(tmpFile);
+                FileUtils.deleteOnExit(tmpFile.toPath());
 
                 // org.apache.commons.io.FileUtils#moveTo requires non-existent destination file otherwise throws error
                 tmpFile.delete();
@@ -190,7 +190,7 @@ public class WoodstockHandler {
                     logger.fine(GuiUtil.getCommonMessage("log.writeToTmpFile"));
                 }
                 uploadedFile.write(tmpFile);
-                FileUtils.deleteOnExit(tmpFile);
+                FileUtils.deleteOnExit(tmpFile.toPath());
                 if (logger.isLoggable(Level.FINE)) {
                     logger.fine(GuiUtil.getCommonMessage("log.afterWriteToTmpFile"));
                 }

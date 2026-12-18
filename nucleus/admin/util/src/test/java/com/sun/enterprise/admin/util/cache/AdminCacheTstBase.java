@@ -69,8 +69,7 @@ public abstract class AdminCacheTstBase {
     @BeforeClass
     public static void setUpClass() throws Exception {
         //Clean up temp directory
-        File dir = AsadminSecurityUtil.getDefaultClientDir();
-        dir = new File(dir, TEST_CACHE_COTEXT);
+        File dir = AsadminSecurityUtil.getDefaultClientDir().resolve(TEST_CACHE_COTEXT).toFile();
         try {
             recursiveDelete(dir);
             if (dir.exists()) {
@@ -99,8 +98,7 @@ public abstract class AdminCacheTstBase {
 
     @AfterClass
     public static void tearDownClass() throws Exception {
-        File dir = AsadminSecurityUtil.getDefaultClientDir();
-        dir = new File(dir, TEST_CACHE_COTEXT);
+        File dir = AsadminSecurityUtil.getDefaultClientDir().resolve(TEST_CACHE_COTEXT).toFile();
         recursiveDelete(dir);
     }
 
@@ -139,7 +137,7 @@ public abstract class AdminCacheTstBase {
         String qeen1 = "Crazy Little Thing Called Love";
         String qeen1Key = TEST_CACHE_COTEXT + "Qeen1";
         cache.put(qeen1Key, qeen1);
-        File f = new File(AsadminSecurityUtil.getDefaultClientDir(), qeen1Key);
+        File f = AsadminSecurityUtil.getDefaultClientDir().resolve(qeen1Key).toFile();
         assertTrue(f.exists());
         assertTrue(f.isFile());
         String str = cache.get(qeen1Key, String.class);
@@ -149,7 +147,7 @@ public abstract class AdminCacheTstBase {
         String qeen2 = "You\'re My Best Friend";
         String qeen2Key = TEST_CACHE_COTEXT + "A-Night-at-the-Opera/Qeen2";
         cache.put(qeen2Key, qeen2);
-        f = new File(AsadminSecurityUtil.getDefaultClientDir(), qeen2Key);
+        f = AsadminSecurityUtil.getDefaultClientDir().resolve(qeen2Key).toFile();
         assertTrue(f.exists());
         assertTrue(f.isFile());
         str = cache.get(qeen2Key, String.class);

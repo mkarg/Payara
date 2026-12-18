@@ -66,7 +66,7 @@ public class AdminCacheWeakReferenceTest extends AdminCacheTstBase {
         getCache().put(floyd1Key, floyd1);
         String holder = getCache().get(floyd1Key, String.class); //To be shure that it stay in memory
         assertEquals(floyd1, holder);
-        recursiveDelete(new File(AsadminSecurityUtil.getDefaultClientDir(), TEST_CACHE_COTEXT));
+        recursiveDelete(AsadminSecurityUtil.getDefaultClientDir().resolve(TEST_CACHE_COTEXT).toFile());
         assertEquals(floyd1, getCache().get(floyd1Key, String.class));
         System.out.println(this.getClass().getName() + ".testWithFileDelete(): Done");
     }

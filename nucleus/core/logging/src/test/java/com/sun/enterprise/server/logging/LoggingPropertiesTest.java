@@ -87,7 +87,7 @@ public class LoggingPropertiesTest {
     public void initialise() throws IOException, NoSuchFieldException, IllegalAccessException {
         MockitoAnnotations.openMocks(this);
         loggingFile = tempLoggingfolder.newFile("logging.properties");
-        loggingConfigImpl = new LoggingConfigImpl(loggingFile.getParentFile(), loggingFile.getParentFile());
+        loggingConfigImpl = new LoggingConfigImpl(loggingFile.getParentFile().toPath(), loggingFile.getParentFile().toPath());
         Field fileMonitoringField = loggingConfigImpl.getClass().getDeclaredField("fileMonitoring");
         fileMonitoringField.setAccessible(true);
         fileMonitoringField.set(loggingConfigImpl, fileMonitoring);

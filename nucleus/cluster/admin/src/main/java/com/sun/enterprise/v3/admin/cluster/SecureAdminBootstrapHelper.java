@@ -50,7 +50,6 @@ import org.apache.sshd.sftp.client.SftpClient;
 import java.io.BufferedInputStream;
 import java.nio.file.attribute.FileTime;
 import java.io.BufferedOutputStream;
-import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -96,7 +95,7 @@ public abstract class SecureAdminBootstrapHelper {
      */
     public static SecureAdminBootstrapHelper getRemoteHelper(
             final ServiceLocator habitat,
-            final File DASInstanceDir,
+            final Path DASInstanceDir,
             final String remoteNodeDir,
             final String instance,
             final Node node,
@@ -137,8 +136,8 @@ public abstract class SecureAdminBootstrapHelper {
      * @return the local helper
      */
     public static SecureAdminBootstrapHelper getLocalHelper(
-            final File existingInstanceDir,
-            final File newInstanceDir) {
+            final Path existingInstanceDir,
+            final Path newInstanceDir) {
         return new LocalHelper(existingInstanceDir, newInstanceDir);
     }
 
@@ -203,7 +202,7 @@ public abstract class SecureAdminBootstrapHelper {
 
     private static String resolveAlternative(URI dasInstanceDir, String[] fileRelativePathAlternatives) throws IOException {
         for(String alternative : fileRelativePathAlternatives) {
-            if(new File(dasInstanceDir.resolve(alternative)).exists()) {
+            if(Files.exists(Path.of(dasInstanceDir.resolve(alternative)))) {
                 return alternative;
             }
         }
@@ -215,14 +214,14 @@ public abstract class SecureAdminBootstrapHelper {
      */
     private abstract static class RemoteHelper extends SecureAdminBootstrapHelper {
         final Logger logger;
-        final File dasInstanceDir;
+        final Path dasInstanceDir;
         final String instance;
         final String remoteNodeDir;
         final String remoteInstanceDir;
 
         RemoteHelper(
                 final ServiceLocator habitat,
-                final File dasInstanceDir,
+                final Path dasInstanceDir,
                 String remoteNodeDir,
                 final String instance,
                 final Node node,
@@ -279,10 +278,10 @@ public abstract class SecureAdminBootstrapHelper {
                 InputStream is = null;
                 String remoteFilePath = null;
                 try {
-                    String fileRelativePath = resolveAlternative(dasInstanceDir.toURI(), fileRelativePathAlternative);
+                    String fileRelativePath = resolveAlternative(dasInstanceDir.toUri(), fileRelativePathAlternative);
                     is = new BufferedInputStream(
                             Files.newInputStream(
-                            Path.of(dasInstanceDir.toURI().resolve(fileRelativePath))));
+                            Path.of(dasInstanceDir.toUri().resolve(fileRelativePath))));
                     remoteFilePath = remoteInstanceDir + fileRelativePath;
                     writeToFile(remoteFilePath, is);
                     logger.log(Level.FINE, "Copied bootstrap file to {0}", remoteFilePath);
@@ -309,7 +308,7 @@ public abstract class SecureAdminBootstrapHelper {
 
         private SSHHelper(
                 final ServiceLocator habitat,
-                final File dasInstanceDir,
+                final Path dasInstanceDir,
                 String remoteNodeDir,
                 final String instance,
                 final Node node,
@@ -397,16 +396,19 @@ public abstract class SecureAdminBootstrapHelper {
         private final URI existingInstanceDirURI;
         private final URI newInstanceDirURI;
 
-        private LocalHelper(final File existingInstanceDir, final File newInstanceDir) {
-            this.existingInstanceDirURI = existingInstanceDir.toURI();
-            this.newInstanceDirURI = newInstanceDir.toURI();
+        private LocalHelper(final Path existingInstanceDir, final Path newInstanceDir) {
+            this.existingInstanceDirURI = existingInstanceDir.toUri();
+            this.newInstanceDirURI = newInstanceDir.toUri();
         }
 
         @Override
         protected void mkdirs(String dir) {
-            final File newDir = new File(newInstanceDirURI.resolve(dir));
-            if (!newDir.exists() && !newDir.mkdirs()) {
-                throw new RuntimeException(Strings.get("secure.admin.boot.errCreDir", newDir.getAbsolutePath()));
+            final Path newDir = Path.of(newInstanceDirURI.resolve(dir));
+            try {
+                Files.createDirectories(newDir);
+            }
+            catch (IOException e) {
+                throw new RuntimeException(Strings.get("secure.admin.boot.errCreDir", newDir.toAbsolutePath()));
             }
         }
 
@@ -414,17 +416,20 @@ public abstract class SecureAdminBootstrapHelper {
         public void copyBootstrapFiles() throws IOException {
             for (String[] fileRelativePathAlternative : SECURE_ADMIN_FILE_REL_URIS_TO_COPY_ALTERNATIVES) {
                 String relativePathToFile = resolveAlternative(existingInstanceDirURI, fileRelativePathAlternative);
-                final File origin = new File(existingInstanceDirURI.resolve(relativePathToFile));
-                final File dest = new File(newInstanceDirURI.resolve(relativePathToFile));
-                FileUtils.copyFile(origin, dest);
+                final Path origin = Path.of(existingInstanceDirURI.resolve(relativePathToFile));
+                final Path dest = Path.of(newInstanceDirURI.resolve(relativePathToFile));
+                FileUtils.copyFile(origin.toFile(), dest.toFile());
             }
         }
 
         @Override
         protected void backdateInstanceDomainXML() throws BootstrapException {
-            final File newDomainXMLFile = new File(newInstanceDirURI.resolve(DOMAIN_XML_PATH));
-            if (!newDomainXMLFile.setLastModified(0)) {
-                throw new RuntimeException(Strings.get("secure.admin.boot.errSetLastMod", newDomainXMLFile.getAbsolutePath()));
+            final Path newDomainXMLFile = Path.of(newInstanceDirURI.resolve(DOMAIN_XML_PATH));
+            try {
+                Files.setLastModifiedTime(newDomainXMLFile, FileTime.fromMillis(0));
+            }
+            catch (IOException e) {
+                throw new RuntimeException(Strings.get("secure.admin.boot.errSetLastMod", newDomainXMLFile.toAbsolutePath()));
             }
         }
 

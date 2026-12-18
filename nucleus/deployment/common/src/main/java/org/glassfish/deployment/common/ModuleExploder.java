@@ -43,6 +43,9 @@
 package org.glassfish.deployment.common;
 
 
+import java.nio.file.Paths;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import org.glassfish.api.deployment.archive.Archive;
 import java.io.*;
 import java.util.Enumeration;
@@ -82,22 +85,22 @@ public class ModuleExploder {
     protected static final String WEB_INF_PREFIX = "WEB-INF/";
 
 
-    public static void explodeJar(File source, File destination) throws IOException {
+    public static void explodeJar(Path source, Path destination) throws IOException {
         String fileSystemName = null; // declared outside the try block so it's available in the catch block
-        try (JarFile jarFile = new JarFile(source)) {
+        try (JarFile jarFile = new JarFile(source.toFile())) {
             Enumeration<JarEntry> e = jarFile.entries();
             while (e.hasMoreElements()) {
                 JarEntry entry = e.nextElement();
                 fileSystemName = entry.getName().replace('/', File.separatorChar);
-                File out = new File(destination, fileSystemName);
+                Path out = destination.resolve(fileSystemName);
 
                 if (entry.isDirectory()) {
-                    if (!out.exists() && !out.mkdirs()) {
-                      throw new IOException("Unable to create directories " + out.getAbsolutePath());
+                    if (!Files.exists(out)) {
+                        Files.createDirectories(out);
                     }
                 } else {
-                    if (!out.getParentFile().exists()) {
-                        out.getParentFile().mkdirs();
+                    if (!Files.exists(out.getParent())) {
+                        Files.createDirectories(out.getParent());
                     }
                     try (InputStream is = new BufferedInputStream(jarFile.getInputStream(entry));
                          OutputStream fos = FileUtils.openFileOutputStream(out)) {
@@ -117,11 +120,11 @@ public class ModuleExploder {
              */
             String msg0 = localStrings.getString(
                     "enterprise.deployment.backend.error_expanding",
-                    new Object[] {source.getAbsolutePath()});
+                    new Object[] {source.toAbsolutePath()});
             IOException ioe = new IOException(msg0);
             ioe.initCause(e);
             LogRecord lr = new LogRecord(Level.SEVERE, COULD_NOT_EXPAND_ENTRY);
-            Object args[] = { fileSystemName, destination.getAbsolutePath() };
+            Object args[] = { fileSystemName, destination.toAbsolutePath() };
             lr.setParameters(args);
             lr.setThrown(ioe);
             deplLogger.log(lr);
@@ -130,28 +133,30 @@ public class ModuleExploder {
     }
 
 
-    public static void explodeModule(Archive source, File directory, boolean preserveManifest)
+    public static void explodeModule(Archive source, Path directory, boolean preserveManifest)
     throws IOException, DeploymentException {
 
-        File explodedManifest = null;
-        File preservedManifestFromArchive = null;
+        Path explodedManifest = null;
+        Path preservedManifestFromArchive = null;
 
         FileArchive target = new FileArchive();
-        target.create(directory.toURI());
+        target.create(directory.toUri());
 
-        explodeJar(new File(source.getURI()), directory);
+        explodeJar(Paths.get(source.getURI()), directory);
 
         if (preserveManifest) {
-            explodedManifest = new File(directory, java.util.jar.JarFile.MANIFEST_NAME);
-            if (explodedManifest.exists()) {
+            explodedManifest = directory.resolve(java.util.jar.JarFile.MANIFEST_NAME);
+            if (Files.exists(explodedManifest)) {
                 /* Rename the manifest so it can be restored later. */
-                preservedManifestFromArchive = new File(directory, PRESERVED_MANIFEST_NAME);
-                if ( ! explodedManifest.renameTo(preservedManifestFromArchive)) {
+                preservedManifestFromArchive = directory.resolve(PRESERVED_MANIFEST_NAME);
+                try {
+                    Files.move(explodedManifest, preservedManifestFromArchive);
+                } catch (IOException e) {
                     throw new RuntimeException(localStrings.getString(
                             "enterprise.deployment.backend.error_saving_manifest",
                             new Object[]
-                    { explodedManifest.getAbsolutePath(),
-                              preservedManifestFromArchive.getAbsolutePath()
+                    { explodedManifest.toAbsolutePath(),
+                              preservedManifestFromArchive.toAbsolutePath()
                     } ) ) ;
                 }
             }
@@ -174,7 +179,7 @@ public class ModuleExploder {
                 ( ! fileName.replace('\\', '/').toUpperCase(Locale.getDefault()).startsWith(WEB_INF_PREFIX)) ) {
 
                 try {
-                    File f = new File(directory, fileName);
+                    Path f = directory.resolve(fileName);
 
                     ZipFile zip = new ZipFile(f, directory);
                     zip.explode();
@@ -190,24 +195,28 @@ public class ModuleExploder {
           *jar files, then rename it back.  Delete an existing manifest file first if needed.
           */
         if (preservedManifestFromArchive != null) {
-            if (explodedManifest.exists()) {
-                if ( ! explodedManifest.delete()) {
+            if (Files.exists(explodedManifest)) {
+                try {
+                    Files.deleteIfExists(explodedManifest);
+                } catch (IOException e) {
                     throw new RuntimeException(localStrings.getString(
                             "enterprise.deployment.backend.error_deleting_manifest",
                             new Object []
-                    { explodedManifest.getAbsolutePath(),
-                              preservedManifestFromArchive.getAbsolutePath()
+                    { explodedManifest.toAbsolutePath(),
+                              preservedManifestFromArchive.toAbsolutePath()
                     }
                     ) );
                 }
             }
 
-            if ( ! preservedManifestFromArchive.renameTo(explodedManifest)) {
+            try {
+                Files.move(preservedManifestFromArchive, explodedManifest);
+            } catch (IOException e) {
                 throw new RuntimeException(localStrings.getString(
                         "enterprise.deployment.backend.error_restoring_manifest",
                         new Object []
-                { preservedManifestFromArchive.getAbsolutePath(),
-                          explodedManifest.getAbsolutePath()
+                { preservedManifestFromArchive.toAbsolutePath(),
+                          explodedManifest.toAbsolutePath()
                 }
                 ) );
             }

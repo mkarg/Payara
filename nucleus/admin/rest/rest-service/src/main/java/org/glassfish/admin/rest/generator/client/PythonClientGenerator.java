@@ -87,7 +87,7 @@ public class PythonClientGenerator extends ClientGenerator {
             if (!zipFile.createNewFile()) {
                 throw new RuntimeException("Unable to create new file"); //i18n
             }
-            FileUtils.deleteOnExit(zipFile);
+            FileUtils.deleteOnExit(zipFile.toPath());
             zip = new ZipOutputStream(Files.newOutputStream(zipFile.toPath()));
 
             add(ZIP_GF_PACKAGE_DIR, "__init__.py", new ByteArrayInputStream("".getBytes()), zip);

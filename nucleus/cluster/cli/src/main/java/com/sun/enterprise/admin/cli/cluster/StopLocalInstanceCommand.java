@@ -54,6 +54,8 @@ import org.jvnet.hk2.annotations.Service;
 
 import java.io.File;
 import java.util.logging.Level;
+import java.nio.file.Path;
+import java.nio.file.Files;
 
 /**
  * Stop a local server instance.
@@ -87,7 +89,7 @@ public class StopLocalInstanceCommand extends LocalInstanceCommand {
     }
 
     @Override
-    protected boolean mkdirs(File f) {
+    protected boolean mkdirs(Path f) {
         // we definitely do NOT want dirs created for this instance if
         // they don't exist!
         return false;
@@ -110,9 +112,9 @@ public class StopLocalInstanceCommand extends LocalInstanceCommand {
     protected int executeCommand() throws CommandException, CommandValidationException {
         // if the local password isn't available, the instance isn't running
         // (localPassword is set by initInstance)
-        File serverDir = getServerDirs().getServerDir();
+        Path serverDir = getServerDirs().getServerDir();
 
-        if (serverDir == null || !serverDir.isDirectory()) {
+        if (serverDir == null || !Files.isDirectory(serverDir)) {
             return noSuchInstance();
         }
 
@@ -280,17 +282,17 @@ public class StopLocalInstanceCommand extends LocalInstanceCommand {
     }
 
     private int kill() throws CommandException {
-        File prevPid = null;
+        Path prevPid = null;
         String pids = null;
 
         try {
-            prevPid = new File(getServerDirs().getPidFile().getPath() + ".prev");
+            prevPid = getServerDirs().getPidFile().resolveSibling(getServerDirs().getPidFile().getFileName().toString() + ".prev");
 
-            if (!prevPid.canRead()) {
+            if (!Files.isReadable(prevPid)) {
                 throw new CommandException(Strings.get("StopInstance.nopidprev", prevPid));
             }
 
-            pids = FileUtils.readSmallFile(prevPid).trim();
+            pids = FileUtils.readSmallFile(prevPid.toFile()).trim();
             String s = ProcessUtils.kill(Integer.parseInt(pids));
 
             if (s != null && logger.isLoggable(Level.FINER)) {

@@ -63,6 +63,7 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
@@ -207,7 +208,7 @@ public abstract class GFLauncher {
         secureAdminEnabled = parser.getSecureAdminEnabled();
 
         sysPropsFromXml = parser.getSystemProperties();
-        asenvProps.put(INSTANCE_ROOT_PROPERTY, getInfo().getInstanceRootDir().getPath());
+        asenvProps.put(INSTANCE_ROOT_PROPERTY, getInfo().getInstanceRootDir().toString());
 
         debugOptions = getDebug();
         parseDebug();
@@ -394,12 +395,12 @@ public abstract class GFLauncher {
         if (!GFLauncherUtils.ok(logFilename))
             logFilename = DEFAULT_LOGFILE;
 
-        File f = new File(logFilename);
+        Path f = Path.of(logFilename);
 
         if (!f.isAbsolute()) {
             // this is quite normal.  Logging Service will by default return
             // a relative path!
-            f = new File(info.getInstanceRootDir(), logFilename);
+            f = info.getInstanceRootDir().resolve(logFilename);
         }
 
         // Get rid of garbage like "c:/gf/./././../gf"
@@ -409,11 +410,13 @@ public abstract class GFLauncher {
         // this is common in unit tests AND the first time the instance is
         // started....
 
-        if (!f.exists()) {
-            File parent = f.getParentFile();
-            if (!parent.isDirectory()) {
-                boolean wasCreated = parent.mkdirs();
-                if (!wasCreated) {
+        if (!Files.exists(f)) {
+            Path parent = f.getParent();
+            if (!Files.isDirectory(parent)) {
+                try {
+                    Files.createDirectories(parent);
+                }
+                catch (IOException e) {
                     f = null; // give up!!
                 }
             }
@@ -422,7 +425,7 @@ public abstract class GFLauncher {
         if (f == null)
             logFilename = null;
         else
-            logFilename = f.getPath();
+            logFilename = f.toString();
 
         logFilenameWasFixed = true;
     }
@@ -450,7 +453,7 @@ public abstract class GFLauncher {
      * @return
      * @throws GFLauncherException if Payara is running in embedded mode
      */
-    abstract List<File> getMainClasspath() throws GFLauncherException;
+    abstract List<Path> getMainClasspath() throws GFLauncherException;
 
     /**
      * Returns the class of Payara containg the {@code main()} function
@@ -510,8 +513,8 @@ public abstract class GFLauncher {
         // change the directory if there is one specified, o/w stick with the
         // default.
         try {
-            File newDir = getInfo().getConfigDir();
-            pb.directory(newDir);
+            Path newDir = getInfo().getConfigDir();
+            pb.directory(newDir.toFile());
         }
         catch (Exception e) {
         }
@@ -798,17 +801,17 @@ public abstract class GFLauncher {
     }
 
     void setClasspath() throws GFLauncherException {
-        List<File> mainCP = getMainClasspath(); // subclass provides this
-        List<File> envCP = javaConfig.getEnvClasspath();
-        List<File> sysCP = javaConfig.getSystemClasspath();
-        List<File> prefixCP = javaConfig.getPrefixClasspath();
-        List<File> suffixCP = javaConfig.getSuffixClasspath();
-        List<File> extCP = Collections.singletonList(
-                new File(info.getInstanceRootDir(), "lib/ext/*")
+        List<Path> mainCP = getMainClasspath(); // subclass provides this
+        List<Path> envCP = javaConfig.getEnvClasspath();
+        List<Path> sysCP = javaConfig.getSystemClasspath();
+        List<Path> prefixCP = javaConfig.getPrefixClasspath();
+        List<Path> suffixCP = javaConfig.getSuffixClasspath();
+        List<Path> extCP = Collections.singletonList(
+                info.getInstanceRootDir().resolve("lib/ext/*")
         );
 
         // create a list of all the classpath pieces in the right order
-        List<File> all = new ArrayList<File>();
+        List<Path> all = new ArrayList<Path>();
         all.addAll(extCP);
         all.addAll(prefixCP);
         all.addAll(mainCP);
@@ -823,21 +826,21 @@ public abstract class GFLauncher {
             return false;
         }
 
-        File f = new File(filename);
+        Path f = Path.of(filename);
 
-        if (!f.isDirectory()) {
+        if (!Files.isDirectory(f)) {
             return false;
         }
 
         if (GFLauncherUtils.isWindows()) {
-            f = new File(f, "bin/java.exe");
+            f = f.resolve("bin/java.exe");
         }
         else {
-            f = new File(f, "bin/java");
+            f = f.resolve("bin/java");
         }
 
-        if (f.exists()) {
-            javaExe = SmartFile.sanitize(f).getPath();
+        if (Files.exists(f)) {
+            javaExe = SmartFile.sanitize(f).toString();
             return true;
         }
         return false;
@@ -911,8 +914,8 @@ public abstract class GFLauncher {
 
     private List<String> getSpecialSystemProperties() throws GFLauncherException {
         Map<String, String> props = new HashMap<String, String>();
-        props.put(INSTALL_ROOT_PROPERTY, getInfo().getInstallDir().getAbsolutePath());
-        props.put(INSTANCE_ROOT_PROPERTY, getInfo().getInstanceRootDir().getAbsolutePath());
+        props.put(INSTALL_ROOT_PROPERTY, getInfo().getInstallDir().toAbsolutePath().toString());
+        props.put(INSTANCE_ROOT_PROPERTY, getInfo().getInstanceRootDir().toAbsolutePath().toString());
         return (this.propsToJvmOptions(props));
     }
 

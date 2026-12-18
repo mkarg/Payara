@@ -44,6 +44,8 @@ package com.sun.enterprise.universal.glassfish;
 import static com.sun.enterprise.util.SystemPropertyConstants.*;
 import com.sun.enterprise.universal.io.SmartFile;
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.*;
 import java.util.*;
 
@@ -53,6 +55,8 @@ import java.util.*;
  */
 public class GFLauncherUtils {
 
+    private static final String PATH_SEPARATOR = System.getProperty("path.separator");
+
     private GFLauncherUtils() {
     // all static methods
     }
@@ -61,15 +65,15 @@ public class GFLauncherUtils {
         return s != null && s.length() > 0;
     }
 
-    public static boolean safeExists(File f) {
-        return f != null && f.exists();
+    public static boolean safeExists(Path f) {
+        return f != null && Files.exists(f);
     }
 
-    public static boolean safeIsDirectory(File f) {
-        return f != null && f.isDirectory();
+    public static boolean safeIsDirectory(Path f) {
+        return f != null && Files.isDirectory(f);
     }
 
-    public static synchronized File getInstallDir() {
+    public static synchronized Path getInstallDir() {
         // if it is already set as a System Property -- skip the huge block below
         setInstallDirFromSystemProp();
 
@@ -96,15 +100,15 @@ public class GFLauncherUtils {
                 // the parent of "/foo/." is "/foo", not "/" !
                
                 
-                File f = SmartFile.sanitize(new File(jarFile.toURI()));
+                Path f = SmartFile.sanitize(Path.of(jarFile.toURI()));
 
-                f = f.getParentFile();  // <install>/modules
+                f = f.getParent();  // <install>/modules
 
                 if (f == null) {
                     return null;
                 }
 
-                f = f.getParentFile(); // <install>/
+                f = f.getParent(); // <install>/
 
                 if (f == null) {
                     return null;
@@ -152,34 +156,34 @@ public class GFLauncherUtils {
      * @param cp The classpath-like string
      * @return the list of File
      */
-    public static List<File> stringToFiles(String cp)
+    public static List<Path> stringToFiles(String cp)
     {
-        List<File> list = new ArrayList<File>();
+        List<Path> list = new ArrayList<Path>();
 
         if(ok(cp)) {
             cp = SmartFile.sanitizePaths(cp);
-            String[] ss = cp.split(File.pathSeparator);
+            String[] ss = cp.split(PATH_SEPARATOR);
 
             for(String s : ss)
-                list.add(new File(s));
+                list.add(Path.of(s));
         }
         
         return list;
     }
     
-    public static String fileListToPathString(List<File> files) {
+    public static String fileListToPathString(List<Path> files) {
         StringBuilder sb = new StringBuilder();
         boolean firstFile = true;
 
-        for (File f : files) {
+        for (Path f : files) {
             if(firstFile) {
                 firstFile = false;
             }
             else {
-                sb.append(File.pathSeparatorChar);
+                sb.append(System.getProperty("path.separator"));
             }
             // let's use forward slashes for neatness...
-            sb.append(f.getPath().replace('\\', '/'));
+            sb.append(f.toString().replace('\\', '/'));
         }
         return sb.toString();
     }
@@ -198,13 +202,13 @@ public class GFLauncherUtils {
         if(!ok(installRootDirName))
             return;
 
-        File f = SmartFile.sanitize(new File(installRootDirName));
+        Path f = SmartFile.sanitize(Path.of(installRootDirName));
 
-        if(f.isDirectory()) {
+        if(Files.isDirectory(f)) {
             installDir = f;
         }
     }
 
-    private static File installDir;
+    private static Path installDir;
 }
 

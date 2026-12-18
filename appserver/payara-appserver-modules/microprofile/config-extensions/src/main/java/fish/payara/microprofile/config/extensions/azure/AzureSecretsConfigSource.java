@@ -277,7 +277,7 @@ public class AzureSecretsConfigSource extends ConfiguredExtensionConfigSource<Az
     private File getPrivateKeyFile() {
         final String fileName = configuration.getPrivateKeyFilePath();
         if (fileName != null) {
-            return env.getConfigDirPath().toPath().resolve(configuration.getPrivateKeyFilePath()).toFile();
+            return env.getConfigDirPath().resolve(configuration.getPrivateKeyFilePath()).toFile();
         }
         return null;
     }

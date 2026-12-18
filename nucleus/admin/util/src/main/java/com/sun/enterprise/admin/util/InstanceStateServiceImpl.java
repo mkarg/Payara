@@ -85,8 +85,7 @@ public class InstanceStateServiceImpl implements InstanceStateService {
             return;
         }
         instanceStates = new HashMap<String, InstanceState>();
-        File stateFile = new File(serverEnv.getConfigDirPath().getAbsolutePath(),
-                            ".instancestate");
+        File stateFile = serverEnv.getConfigDirPath().resolve(".instancestate").toFile();
         try {
             stateProcessor = new InstanceStateFileProcessor(instanceStates,
                         stateFile);

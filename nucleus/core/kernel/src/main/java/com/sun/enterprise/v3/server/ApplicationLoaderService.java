@@ -48,6 +48,8 @@ import com.sun.enterprise.admin.report.HTMLActionReporter;
 import com.sun.enterprise.v3.bootstrap.BootCommandService;
 import fish.payara.enterprise.config.serverbeans.DeploymentGroup;
 import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -168,7 +170,7 @@ public class ApplicationLoaderService implements org.glassfish.hk2.api.PreDestro
         assert env!=null;
         try{
             logger.fine("Satisfying Optional Packages dependencies...");
-            InstalledLibrariesResolver.initializeInstalledLibRegistry(env.getLibPath().getAbsolutePath());
+            InstalledLibrariesResolver.initializeInstalledLibRegistry(env.getLibPath().toAbsolutePath().toString());
         }catch(Exception e){
             logger.log(Level.WARNING, KernelLoggerInfo.exceptionOptionalDepend, e);
         }
@@ -297,30 +299,46 @@ public class ApplicationLoaderService implements org.glassfish.hk2.api.PreDestro
                     if (!sourceFile.isDirectory()) {
 
                     // ok we need to explode the directory somwhere and remember to delete it on shutdown
-                        final File tmpFile = File.createTempFile(sourceFile.getName(),"");
-                        final String path = tmpFile.getAbsolutePath();
-                        if (!tmpFile.delete()) {
+                        final Path tmpFile = Files.createTempFile(sourceFile.getName(), "");
+                        final String path = tmpFile.toAbsolutePath().toString();
+                        boolean deleted = false;
+                        try {
+                            Files.delete(tmpFile);
+                            deleted = true;
+                        }
+                        catch (IOException e) {
+                            // fall through
+                        }
+                        if (!deleted) {
                             logger.log(Level.WARNING, KernelLoggerInfo.cantDeleteTempFile, path);
                         }
-                        File tmpDir = new File(path);
+                        Path tmpDir = tmpFile;
                         FileUtils.deleteOnExit(tmpDir);
                         events.register(new org.glassfish.api.event.EventListener() {
                             public void event(Event event) {
                                 if (event.is(EventTypes.SERVER_SHUTDOWN)) {
-                                    if (tmpFile.exists()) {
-                                        FileUtils.whack(tmpFile);
+                                    if (Files.exists(tmpFile)) {
+                                        FileUtils.whack(tmpFile.toFile());
                                     }
                                 }
                             }
                         });
-                        if (tmpDir.mkdirs()) {
+                        boolean created = false;
+                        try {
+                            Files.createDirectories(tmpDir);
+                            created = true;
+                        }
+                        catch (IOException e) {
+                            // fall through
+                        }
+                        if (created) {
                             ArchiveHandler handler = deployment.getArchiveHandler(sourceArchive);
                             final String appName = handler.getDefaultApplicationName(sourceArchive);
                             DeploymentContextImpl dummyContext = new DeploymentContextImpl(report, logger, sourceArchive, parameters, env);
-                            handler.expand(sourceArchive, archiveFactoryProvider.get().createArchive(tmpDir), dummyContext);
+                            handler.expand(sourceArchive, archiveFactoryProvider.get().createArchive(tmpDir.toFile()), dummyContext);
                             sourceArchive =
-                                    archiveFactoryProvider.get().openArchive(tmpDir);
-                            logger.log(Level.INFO, KernelLoggerInfo.sourceNotDirectory, tmpDir.getAbsolutePath());
+                                    archiveFactoryProvider.get().openArchive(tmpDir.toFile());
+                            logger.log(Level.INFO, KernelLoggerInfo.sourceNotDirectory, tmpDir.toAbsolutePath());
                             parameters.name = appName;
                         }
                     }

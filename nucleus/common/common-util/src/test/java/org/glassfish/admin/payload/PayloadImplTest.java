@@ -43,7 +43,9 @@ package org.glassfish.admin.payload;
 import com.sun.enterprise.util.io.FileUtils;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -84,8 +86,8 @@ public class PayloadImplTest {
             this.content = content;
         }
         
-        private File file(final File rootDir) {
-            return new File(rootDir.toURI().resolve(path));
+        private Path file(final Path rootDir) {
+            return Paths.get(rootDir.toUri().resolve(path));
         }
     }
     
@@ -128,8 +130,8 @@ public class PayloadImplTest {
     
     private static final String LINE_SEP = System.getProperty("line.separator");
     
-    private File workingDir = null;
-    private File replDir = null;
+    private Path workingDir = null;
+    private Path replDir = null;
     
     public PayloadImplTest() {
     }
@@ -146,9 +148,9 @@ public class PayloadImplTest {
     public void setUp() {
         try {
             workingDir = createAndPopulateWorkingDir();
-            log("  Working dir is set up at " + workingDir.getAbsolutePath());
+            log("  Working dir is set up at " + workingDir.toAbsolutePath());
             replDir = createAndPopulateReplacementDir();
-            log("  Replacement dir is set up at " + replDir.getAbsolutePath());
+            log("  Replacement dir is set up at " + replDir.toAbsolutePath());
         } catch (Exception ex) {
             throw new RuntimeException(ex);
         }
@@ -169,16 +171,16 @@ public class PayloadImplTest {
          * with some of the replacement content from the repl dir.
          */
         System.out.println("testDirectoryReplaceRequest");
-        File dirToUseForReplacement = new File(replDir, REPL_SUBDIR_LEVEL_1);
-        dirToUseForReplacement = new File(dirToUseForReplacement, REPL_SUBDIR_LEVEL_2);
+        Path dirToUseForReplacement = replDir.resolve(REPL_SUBDIR_LEVEL_1);
+        dirToUseForReplacement = dirToUseForReplacement.resolve(REPL_SUBDIR_LEVEL_2);
         
-        File zipFile = null;
+        Path zipFile = null;
         try {
             Payload.Outbound outboundPayload = PayloadImpl.Outbound.newInstance();
             outboundPayload.requestFileReplacement("application/octet-stream", 
                     new URI(SUBDIR_LEVEL_1 + '/' + SUBDIR_LEVEL_2 + '/'), "replacement", 
                     null, dirToUseForReplacement, true);
-            zipFile = writePayloadToFile(outboundPayload, File.createTempFile("payloadZip", ".zip"));
+            zipFile = writePayloadToFile(outboundPayload, Files.createTempFile("payloadZip", ".zip"));
             
             preparePFM(zipFile);
             
@@ -199,43 +201,43 @@ public class PayloadImplTest {
         }
     }
     
-    private void checkFile(final FileInfo fileInfo, final File f) throws FileNotFoundException, IOException {
+    private void checkFile(final FileInfo fileInfo, final Path f) throws FileNotFoundException, IOException {
         assertTrue("Expected output file " + fileInfo.path + " does not exist", 
-                f.exists());
+                Files.exists(f));
         assertEquals("Expected file contents for " + fileInfo.path + " not correct", 
                 fileInfo.content, readFromFile(f));
     }
     
-    private void checkNoFile(final FileInfo fileInfo, final File f) {
+    private void checkNoFile(final FileInfo fileInfo, final Path f) {
         assertFalse("File " + fileInfo.path + " not expected but exists",
-                f.exists());
+                Files.exists(f));
     }
     
     @Test
     public void testSingleFileReplaceRequest() {
         System.out.println("testSingleFileReplaceRequest");
-        File newVersion = null;
-        File zipFile = null;
+        Path newVersion = null;
+        Path zipFile = null;
         
         try {
             Payload.Outbound outboundPayload = PayloadImpl.Outbound.newInstance();
-            newVersion = populateFile(File.createTempFile("payload",".txt"), REPLACED_FILE_X.content);
+            newVersion = populateFile(Files.createTempFile("payload",".txt"), REPLACED_FILE_X.content);
             outboundPayload.requestFileReplacement("application/octet-stream", 
                     new URI(REPLACED_FILE_X.path), "replacement", 
                     null, newVersion, false);
-            zipFile = writePayloadToFile(outboundPayload, File.createTempFile("payloadZip", ".zip"));
+            zipFile = writePayloadToFile(outboundPayload, Files.createTempFile("payloadZip", ".zip"));
             
             boolean isFileProcessed = false;
             
-            for (Map.Entry<File,Properties> entry : preparePFM(zipFile).entrySet()) {
-                final File processedFile = entry.getKey();
-                if (processedFile.toURI().getPath().endsWith(REPLACED_FILE_X.path)) {
+            for (Map.Entry<Path,Properties> entry : preparePFM(zipFile).entrySet()) {
+                final Path processedFile = entry.getKey();
+                if (processedFile.toUri().getPath().endsWith(REPLACED_FILE_X.path)) {
                     isFileProcessed = true;
                     /*
                      * Make sure the file exists and contains the new content.
                      */
                     assertTrue("Expected original output file " + REPLACED_FILE_X.path + " does not exist", 
-                            processedFile.exists());
+                            Files.exists(processedFile));
                     assertEquals("Expected new file contents for " + REPLACED_FILE_X.path + " not correct", 
                             REPLACED_FILE_X.content, readFromFile(processedFile));
                 }
@@ -249,10 +251,12 @@ public class PayloadImplTest {
         }
     }
     
-    private static void deleteAndLogFailure(final File f) {
+    private static void deleteAndLogFailure(final Path f) {
         if (f != null) {
-            if ( ! f.delete()) {
-                System.err.println("Could not delete " + f.getAbsolutePath() + "; continuing");
+            try {
+                Files.delete(f);
+            } catch (IOException e) {
+                System.err.println("Could not delete " + f.toAbsolutePath() + "; continuing");
             }
         }
     }
@@ -260,12 +264,12 @@ public class PayloadImplTest {
     @Test
     public void testAddFiles() {
         System.out.println("testAddFiles");
-        File fileToBeAddedToPayload = null;
-        File zipFile = null;
+        Path fileToBeAddedToPayload = null;
+        Path zipFile = null;
         try {
             Payload.Outbound outboundPayload = PayloadImpl.Outbound.newInstance();
-            fileToBeAddedToPayload = populateFile(File.createTempFile("payload",".txt"), ADDED_FILE_Z.content);
-            log("  Populated " + fileToBeAddedToPayload.getAbsolutePath());
+            fileToBeAddedToPayload = populateFile(Files.createTempFile("payload",".txt"), ADDED_FILE_Z.content);
+            log("  Populated " + fileToBeAddedToPayload.toAbsolutePath());
 
             /*
              * Use application/octet-stream here.  text/plain might seem more
@@ -282,22 +286,22 @@ public class PayloadImplTest {
                     fileToBeAddedToPayload);
             log("  Attached " + ADDED_FILE_Z.path);
             
-            zipFile = writePayloadToFile(outboundPayload, File.createTempFile("payloadZip", ".zip"));
-            log("  Wrote payload to " + zipFile.getAbsolutePath());
+            zipFile = writePayloadToFile(outboundPayload, Files.createTempFile("payloadZip", ".zip"));
+            log("  Wrote payload to " + zipFile.toAbsolutePath());
 
             
         // XXX consume the map; check for the new file and contents
             boolean isFileProcessed = false;
             
-            for (Map.Entry<File,Properties> entry : preparePFM(zipFile).entrySet()) {
-                final File processedFile = entry.getKey();
-                if (processedFile.toURI().getPath().endsWith(ADDED_FILE_Z.path)) {
+            for (Map.Entry<Path,Properties> entry : preparePFM(zipFile).entrySet()) {
+                final Path processedFile = entry.getKey();
+                if (processedFile.toUri().getPath().endsWith(ADDED_FILE_Z.path)) {
                     isFileProcessed = true;
                     /*
                      * Make sure the file exists and contains what we expect.
                      */
                     assertTrue("Expected output file " + ADDED_FILE_Z.path + " does not exist", 
-                            processedFile.exists());
+                            Files.exists(processedFile));
                     assertEquals("Expected new file contents for " + ADDED_FILE_Z.path + "not correct", 
                             ADDED_FILE_Z.content, readFromFile(processedFile));
                 }
@@ -308,9 +312,9 @@ public class PayloadImplTest {
             /*
              * Make sure the original file still exists and contains what it should.
              */
-            final File originalFile = new File(workingDir.toURI().resolve(ORIGINAL_FILE_X.path));
+            final Path originalFile = Paths.get(workingDir.toUri().resolve(ORIGINAL_FILE_X.path));
             assertTrue("Original file " + ORIGINAL_FILE_X.path + " no longer exists but it should",
-                    originalFile.exists());
+                    Files.exists(originalFile));
             assertEquals("Original file " + ORIGINAL_FILE_X.path + 
                     " exists as expected but no longer contains what it should",
                     ORIGINAL_FILE_X.content, readFromFile(originalFile));
@@ -323,26 +327,26 @@ public class PayloadImplTest {
         }
     }
     
-    private Map<File,Properties> preparePFM(final File zipFile) throws FileNotFoundException, IOException, Exception {
+    private Map<Path,Properties> preparePFM(final Path zipFile) throws FileNotFoundException, IOException, Exception {
     
         PayloadFilesManager.Perm pfm = new PayloadFilesManager.Perm(
                 workingDir, null /* actionReporter */, Logger.getAnonymousLogger());
 
-        final InputStream is = new BufferedInputStream(new FileInputStream(zipFile));
+        final InputStream is = new BufferedInputStream(Files.newInputStream(zipFile));
         Payload.Inbound inboundPayload = PayloadImpl.Inbound.newInstance("application/zip", is);
-        final Map<File,Properties> map = pfm.processPartsExtended(inboundPayload);
+        final Map<Path,Properties> map = pfm.processPartsExtended(inboundPayload);
         return map;
     }
     
-    private File writePayloadToFile(final Payload.Outbound ob, final File f) throws FileNotFoundException, IOException {
-        final OutputStream os = new BufferedOutputStream(new FileOutputStream(f));
+    private Path writePayloadToFile(final Payload.Outbound ob, final Path f) throws FileNotFoundException, IOException {
+        final OutputStream os = new BufferedOutputStream(Files.newOutputStream(f));
         ob.writeTo(os);
         return f;
     }
     
-    private String readFromFile(final File f) throws FileNotFoundException, IOException {
+    private String readFromFile(final Path f) throws FileNotFoundException, IOException {
         final StringBuilder sb = new StringBuilder();
-        final LineNumberReader r = new LineNumberReader(new FileReader(f));
+        final LineNumberReader r = new LineNumberReader(Files.newBufferedReader(f));
         try {
             String line;
             while ((line = r.readLine()) != null) {
@@ -365,55 +369,49 @@ public class PayloadImplTest {
      * 
      * @return 
      */
-    private File createAndPopulateWorkingDir() throws IOException {
+    private Path createAndPopulateWorkingDir() throws IOException {
         return createAndPopulateDir(SUBDIR_LEVEL_1, SUBDIR_LEVEL_2, ORIGINAL_FILES);
     }
     
-    private File createAndPopulateReplacementDir() throws IOException {
+    private Path createAndPopulateReplacementDir() throws IOException {
         return createAndPopulateDir(REPL_SUBDIR_LEVEL_1, 
                 REPL_SUBDIR_LEVEL_2, REPLACEMENT_FILES);
     }
     
-    private File createAndPopulateDir(final String subdirLevel1Path, final String subdirLevel2Path,
+    private Path createAndPopulateDir(final String subdirLevel1Path, final String subdirLevel2Path,
             final FileInfo[] files) throws IOException {
-        final File top = createTempDir("payload", "");
-        final File subdirLevel1 = createSubdir(top, subdirLevel1Path);
+        final Path top = createTempDir("payload", "");
+        final Path subdirLevel1 = createSubdir(top, subdirLevel1Path);
         createSubdir(subdirLevel1, subdirLevel2Path);
         for (FileInfo replFile : files) {
-            populateFile(new File(top.toURI().resolve(replFile.path)), 
+            populateFile(Paths.get(top.toUri().resolve(replFile.path)), 
                     replFile.content);
         }
         return top;
     }
     
-    private File createTempDir(final String prefix, final String suffix) throws IOException {
-        File temp = File.createTempFile(prefix, suffix);
-        if ( ! temp.delete()) {
-            throw new IOException("Cannot delete temp file " + temp.getAbsolutePath());
-        }
-        if ( ! temp.mkdirs()) {
-            throw new IOException("Cannot create temp directory" + temp.getAbsolutePath());
-        }
+    private Path createTempDir(final String prefix, final String suffix) throws IOException {
+        Path temp = Files.createTempFile(prefix, suffix);
+        Files.delete(temp);
+        Files.createDirectory(temp);
         return temp;
     }
     
-    private File createSubdir(final File parent, final String subdirPath) throws IOException {
-        final File f = new File(parent, subdirPath);
-        if ( ! f.mkdirs()) {
-            throw new IOException("Cannot create temp subdir " + f.getAbsolutePath());
-        }
+    private Path createSubdir(final Path parent, final String subdirPath) throws IOException {
+        final Path f = parent.resolve(subdirPath);
+        Files.createDirectories(f);
         return f;
     }
     
-    private File populateFile(final File f, final String content) throws FileNotFoundException {
-        final PrintStream ps = new PrintStream(f);
+    private Path populateFile(final Path f, final String content) throws IOException {
+        final PrintStream ps = new PrintStream(Files.newOutputStream(f));
         ps.println(content);
         ps.close();
         return f;
     }
     
-    private void cleanDir(final File d) {
-        FileUtils.whack(d);
+    private void cleanDir(final Path d) {
+        FileUtils.whack(d.toFile());
     }
     
     private void log(final String s) {

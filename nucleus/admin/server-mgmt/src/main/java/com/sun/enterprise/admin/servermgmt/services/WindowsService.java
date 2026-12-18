@@ -51,6 +51,7 @@ import com.sun.enterprise.util.io.ServerDirs;
 import java.nio.file.Files;
 import java.io.*;
 import static com.sun.enterprise.admin.servermgmt.services.Constants.*;
+import java.nio.file.Path;
 
 /**
  * Warning: there is lots of file twiddling going on in this class.  It is the nature
@@ -63,10 +64,10 @@ public class WindowsService extends NonSMFServiceAdapter {
     private static final String TARGET_DIR = "bin";
     private static final String TEMPLATE_FILE_NAME = "Domain-service-winsw.xml.template";
     private File sourceWin32Exe;
-    private File targetDir;
-    private File targetXml;
-    private File targetWin32Exe;
-    private File targetConfig;
+    private Path targetDir;
+    private Path targetXml;
+    private Path targetWin32Exe;
+    private Path targetConfig;
     private String xmlFileCopy;
 
     static boolean apropos() {
@@ -89,12 +90,12 @@ public class WindowsService extends NonSMFServiceAdapter {
     public final void createServiceInternal() throws RuntimeException {
         try {
             handlePreExisting(targetWin32Exe, targetXml, info.force);
-            FileUtils.copy(sourceWin32Exe, targetWin32Exe);
+            FileUtils.copy(sourceWin32Exe, targetWin32Exe.toFile());
             trace("Copied from " + sourceWin32Exe + " to " + targetWin32Exe);
             getTokenMap().put(CREDENTIALS_START_TN, getAsadminCredentials("startargument"));
             getTokenMap().put(CREDENTIALS_STOP_TN, getAsadminCredentials("stopargument"));
             ServicesUtils.tokenReplaceTemplateAtDestination(getFinalTokenMap(),
-                    getTemplateFile().getPath(), targetXml.getPath());
+                    getTemplateFile().toString(), targetXml.toString());
             trace("Target XML file written: " + targetXml);
             trace("**********   Object Dump  **********\n" + this.toString());
 
@@ -119,22 +120,22 @@ public class WindowsService extends NonSMFServiceAdapter {
             if (!isInstalled())
                 throw new RuntimeException(Strings.get("not_installed"));
 
-            if (!targetWin32Exe.canExecute())
+            if (!Files.isExecutable(targetWin32Exe))
                 throw new RuntimeException(Strings.get("cant_exec"));
 
-            ProcessManager pm = new ProcessManager(targetWin32Exe.getAbsolutePath(), "stop");
+            ProcessManager pm = new ProcessManager(targetWin32Exe.toAbsolutePath().toString(), "stop");
             pm.setEcho(false);
             pm.execute();
 
-            pm = new ProcessManager(targetWin32Exe.getAbsolutePath(), "uninstall");
+            pm = new ProcessManager(targetWin32Exe.toAbsolutePath().toString(), "uninstall");
             pm.setEcho(false);
             pm.execute();
 
             trace("Uninstalled Windows Service");
 
-            FileUtils.deleteFileNowOrLater(targetWin32Exe);
+            FileUtils.deleteFileNowOrLater(targetWin32Exe.toFile());
 
-            FileUtils.deleteFileNowOrLater(targetXml);
+            FileUtils.deleteFileNowOrLater(targetXml.toFile());
 
             trace("deleted " + targetWin32Exe + targetXml);
             trace(toString());
@@ -157,7 +158,7 @@ public class WindowsService extends NonSMFServiceAdapter {
     @Override
     public final void writeReadmeFile(String msg) {
         // TODO 1/19/2010 bnevins duplicated in SMFService
-        File f = new File(getServerDirs().getServerDir(), README);
+        Path f = getServerDirs().getServerDir().resolve(README);
 
         if (StringUtils.ok(xmlFileCopy))
             msg += xmlFileCopy;
@@ -185,13 +186,13 @@ public class WindowsService extends NonSMFServiceAdapter {
     public final String getLocationArgsStart() {
         if (isDomain()) {
             return makeStartArg("--domaindir")
-                    + makeStartArg(quote(getServerDirs().getServerParentDir().getPath()));
+                    + makeStartArg(quote(getServerDirs().getServerParentDir().toString()));
         }
         else {
             return makeStartArg("--nodedir")
-                    + makeStartArg(quote(getServerDirs().getServerGrandParentDir().getPath().replace('\\', '/')))
+                    + makeStartArg(quote(getServerDirs().getServerGrandParentDir().toString().replace('\\', '/')))
                     + makeStartArg("--node")
-                    + makeStartArg(quote(getServerDirs().getServerParentDir().getName()));
+                    + makeStartArg(quote(getServerDirs().getServerParentDir().getFileName().toString()));
         }
     }
 
@@ -199,13 +200,13 @@ public class WindowsService extends NonSMFServiceAdapter {
     public final String getLocationArgsStop() {
         if (isDomain()) {
             return makeStopArg("--domaindir")
-                    + makeStopArg(quote(getServerDirs().getServerParentDir().getPath()));
+                    + makeStopArg(quote(getServerDirs().getServerParentDir().toString()));
         }
         else {
             return makeStopArg("--nodedir")
-                    + makeStopArg(quote( getServerDirs().getServerGrandParentDir().getPath().replace('\\', '/')))
+                    + makeStopArg(quote( getServerDirs().getServerGrandParentDir().toString().replace('\\', '/')))
                     + makeStopArg("--node")
-                    + makeStopArg(quote(getServerDirs().getServerParentDir().getName()));
+                    + makeStopArg(quote(getServerDirs().getServerParentDir().getFileName().toString()));
         }
     }
 
@@ -219,13 +220,16 @@ public class WindowsService extends NonSMFServiceAdapter {
             getTokenMap().put(DISPLAY_NAME_TN, info.serverDirs.getServerName() + " Payara Server");
             setTemplateFile(TEMPLATE_FILE_NAME);
             setSourceWin32Exe();
-            targetDir = new File(getServerDirs().getServerDir(), TARGET_DIR);
-            if (!targetDir.isDirectory() && !targetDir.mkdirs()) {
-                    throw new OSServiceAdapterException(Strings.get("noTargetDir", targetDir));
+            targetDir = getServerDirs().getServerDir().resolve(TARGET_DIR);
+            try {
+                Files.createDirectories(targetDir);
             }
-            targetWin32Exe = new File(targetDir, info.serviceName + "Service.exe");
-            targetConfig = new File(targetDir, info.serviceName + "Service.exe.config");
-            try (PrintWriter config = new PrintWriter(targetConfig)) {
+            catch (IOException ioex) {
+                throw new OSServiceAdapterException(Strings.get("noTargetDir", targetDir));
+            }
+            targetWin32Exe = targetDir.resolve(info.serviceName + "Service.exe");
+            targetConfig = targetDir.resolve(info.serviceName + "Service.exe.config");
+            try (PrintWriter config = new PrintWriter(targetConfig.toFile())) {
                 config.println("<configuration>");
                 config.println("<startup>");
                 config.println("<supportedRuntime version=\"v2.0.50727\" />");
@@ -234,7 +238,7 @@ public class WindowsService extends NonSMFServiceAdapter {
                 config.println("</configuration>");
             }
 
-            targetXml = new File(targetDir, info.serviceName + "Service.xml");
+            targetXml = targetDir.resolve(info.serviceName + "Service.xml");
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }
@@ -247,11 +251,11 @@ public class WindowsService extends NonSMFServiceAdapter {
         if (targetDir == null || targetWin32Exe == null || targetXml == null)
             throw new RuntimeException(Strings.get("internal.error", "call to isInstall() before initializeInternal()"));
 
-        return targetWin32Exe.isFile() && targetXml.isFile();
+        return Files.isRegularFile(targetWin32Exe) && Files.isRegularFile(targetXml);
     }
 
     private void setSourceWin32Exe() throws IOException {
-        sourceWin32Exe = new File(info.libDir, SOURCE_WIN32_EXE_FILENAME);
+        sourceWin32Exe = info.libDir.resolve(SOURCE_WIN32_EXE_FILENAME).toFile();
 
         if (!sourceWin32Exe.isFile()) {
             // copy it from inside this jar to the file system
@@ -308,17 +312,17 @@ public class WindowsService extends NonSMFServiceAdapter {
         }
 
         sb.append("  ").append(begin).append("--passwordfile").append(end);
-        sb.append("  ").append(begin).append(info.passwordFile.getPath()).append(end);
+        sb.append("  ").append(begin).append(info.passwordFile.toString()).append(end);
         sb.append("  "); // such obsessive attention to detail!!! :-)
 
         return sb.toString();
     }
 
     private int uninstall() throws ProcessManagerException {
-        if (info.dryRun || !targetWin32Exe.canExecute())
+        if (info.dryRun || !Files.isExecutable(targetWin32Exe))
             return 0;
         // it is NOT an error to not be able to uninstall
-        ProcessManager mgr = new ProcessManager(targetWin32Exe.getPath(), "uninstall");
+        ProcessManager mgr = new ProcessManager(targetWin32Exe.toString(), "uninstall");
         mgr.setEcho(false);
         mgr.execute();
         trace("Uninstall STDERR: " + mgr.getStderr());
@@ -332,20 +336,28 @@ public class WindowsService extends NonSMFServiceAdapter {
         if (info.dryRun) {
             try {
                 // dry-run not so useful on Windows.  Very useful on UNIX...
-                xmlFileCopy = Strings.get("xmlfiledump") + FileUtils.readSmallFile(targetXml);
+                xmlFileCopy = Strings.get("xmlfiledump") + FileUtils.readSmallFile(targetXml.toFile());
             }
             catch (IOException ex) {
                 // oh well....
             }
 
-            if (!targetWin32Exe.delete())
+            try {
+                Files.delete(targetWin32Exe);
+            }
+            catch (IOException ioex) {
                 dryRun("Dry Run error: delete failed for targetWin32Exe " + targetWin32Exe);
+            }
 
-            if (!targetXml.delete())
+            try {
+                Files.delete(targetXml);
+            }
+            catch (IOException ioex) {
                 dryRun("Dry Run error: delete failed for targetXml " + targetXml);
+            }
         }
         else {
-            ProcessManager mgr = new ProcessManager(targetWin32Exe.getPath(), "install");
+            ProcessManager mgr = new ProcessManager(targetWin32Exe.toString(), "install");
             mgr.setEcho(false);
             mgr.execute();
             int ret = mgr.getExitValue();
@@ -359,18 +371,26 @@ public class WindowsService extends NonSMFServiceAdapter {
         }
     }
 
-    private void handlePreExisting(File targetWin32Exe, File targetXml, boolean force) {
-        if (targetWin32Exe.exists() || targetXml.exists()) {
+    private void handlePreExisting(Path targetWin32Exe, Path targetXml, boolean force) {
+        if (Files.exists(targetWin32Exe) || Files.exists(targetXml)) {
             if (force) {
-                if (!targetWin32Exe.delete())
+                try {
+                    Files.delete(targetWin32Exe);
+                }
+                catch (IOException ioex) {
                     trace("HandlePreExisting error: could not delete targetWin32Exe.");
+                }
 
-                if (!targetXml.delete())
+                try {
+                    Files.delete(targetXml);
+                }
+                catch (IOException ioex) {
                     trace("HandlePreExisting error: could not delete targetXml.");
+                }
 
-                if (targetWin32Exe.exists() || targetXml.exists())
+                if (Files.exists(targetWin32Exe) || Files.exists(targetXml))
                     throw new RuntimeException(Strings.get("services.alreadyCreated",
-                        new File(targetDir, getServerDirs().getServerName() + "Service").toString() + ".*",
+                        targetDir.resolve(getServerDirs().getServerName() + "Service").toString() + ".*",
                         "del"));
             }
         }

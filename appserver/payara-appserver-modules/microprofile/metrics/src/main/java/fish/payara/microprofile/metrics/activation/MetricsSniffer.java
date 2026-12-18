@@ -107,7 +107,7 @@ public class MetricsSniffer extends MicroProfileSniffer {
             if (archive.exists("metrics.xml")) {
                 return true;
             }
-            File metricsResource = new File(serverEnv.getConfigDirPath(), "metrics.xml");
+            File metricsResource = new File(serverEnv.getConfigDirPath().toFile(), "metrics.xml");
             if (metricsResource.exists()) {
                 return true;
             }

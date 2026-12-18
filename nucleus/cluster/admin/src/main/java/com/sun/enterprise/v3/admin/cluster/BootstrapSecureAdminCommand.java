@@ -45,7 +45,7 @@ import static org.glassfish.api.ActionReport.ExitCode.FAILURE;
 import static org.glassfish.api.ActionReport.ExitCode.SUCCESS;
 import static org.glassfish.api.admin.RestEndpoint.OpType.POST;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.io.IOException;
 
 import jakarta.inject.Inject;
@@ -85,27 +85,27 @@ public class BootstrapSecureAdminCommand implements AdminCommand, PostConstruct 
     private static final String DOWNLOADED_FILE_MIME_TYPE = "application/octet-stream";
     private static final String DOWNLOAD_DATA_REQUEST_NAME = "secure-admin";
 
-    private File[] bootstrappedFiles = null;
+    private Path[] bootstrappedFiles = null;
 
     @Inject
     private ServerEnvironment serverEnvironment;
 
     @Override
     public void postConstruct() {
-        bootstrappedFiles = new File[] { serverEnvironment.getJKS(), serverEnvironment.getTrustStore() };
+        bootstrappedFiles = new Path[] { serverEnvironment.getJKS(), serverEnvironment.getTrustStore() };
     }
 
     @Override
     public void execute(AdminCommandContext context) {
         ActionReport report = context.getActionReport();
         Payload.Outbound outboundPayload = context.getOutboundPayload();
-        File instanceRoot = serverEnvironment.getInstanceRoot();
+        Path instanceRoot = serverEnvironment.getInstanceRoot();
 
         try {
-            for (File bootstrappedFile : bootstrappedFiles) {
+            for (Path bootstrappedFile : bootstrappedFiles) {
                 outboundPayload.attachFile(
                     DOWNLOADED_FILE_MIME_TYPE, 
-                    instanceRoot.toURI().relativize(bootstrappedFile.toURI()), 
+                    instanceRoot.toUri().relativize(bootstrappedFile.toUri()), 
                     DOWNLOAD_DATA_REQUEST_NAME, bootstrappedFile);
             }
             report.setActionExitCode(SUCCESS);

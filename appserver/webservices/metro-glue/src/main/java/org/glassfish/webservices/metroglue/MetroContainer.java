@@ -229,7 +229,7 @@ public class MetroContainer implements PostConstruct, Container, WebServiceDeplo
                     params.name = appName;
 
                     try {
-                        File rootScratchDir = env.getApplicationStubPath();
+                        File rootScratchDir = env.getApplicationStubPath().toFile();
                         File appScratchDir = new File(rootScratchDir, appName);
 
                         if (isDas() && appScratchDir.createNewFile()) {

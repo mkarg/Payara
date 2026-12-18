@@ -47,6 +47,7 @@ package com.sun.enterprise.util.zip;
 import com.sun.enterprise.util.CULoggerInfo;
 import java.io.*;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.NoSuchFileException;
 import java.util.*;
 import java.util.jar.JarFile;
@@ -58,21 +59,21 @@ import java.util.zip.*;
 public class ZipFile {
 
     public ZipFile(String zipFilename, String explodeDirName) throws ZipFileException {
-        this(new File(zipFilename), new File(explodeDirName));
+        this(Path.of(zipFilename), Path.of(explodeDirName));
     }
 
     ///////////////////////////////////////////////////////////////////////////
     public ZipFile(InputStream inStream, String anExplodeDirName) throws ZipFileException {
-        this(new BufferedInputStream(inStream, BUFFER_SIZE), new File(anExplodeDirName));
+        this(new BufferedInputStream(inStream, BUFFER_SIZE), Path.of(anExplodeDirName));
     }
 
     ///////////////////////////////////////////////////////////////////////////
-    public ZipFile(File zipFile, File anExplodeDir) throws ZipFileException {
+    public ZipFile(Path zipFile, Path anExplodeDir) throws ZipFileException {
         checkZipFile(zipFile);
         BufferedInputStream bis = null;
 
         try {
-            bis = new BufferedInputStream(Files.newInputStream(zipFile.toPath()), BUFFER_SIZE);
+            bis = new BufferedInputStream(Files.newInputStream(zipFile), BUFFER_SIZE);
             ctor(bis, anExplodeDir);
             this.zipFile = zipFile;
         } catch (Throwable e) {
@@ -88,7 +89,7 @@ public class ZipFile {
     }
 
     ///////////////////////////////////////////////////////////////////////////
-    public ZipFile(InputStream inStream, File anExplodeDir) throws ZipFileException {
+    public ZipFile(InputStream inStream, Path anExplodeDir) throws ZipFileException {
         ctor(inStream, anExplodeDir);
     }
 
@@ -119,37 +120,46 @@ public class ZipFile {
                  }
                  */
 
-                File fullpath;
+                Path fullpath;
 
                 if (isDirectory(filename)) {
                     // just a directory -- make it and move on...
-                    fullpath = new File(explodeDir, filename.substring(0, filename.length() - 1));
-                    if (!fullpath.mkdirs()) {
+                    fullpath = explodeDir.resolve(filename.substring(0, filename.length() - 1));
+                    try {
+                        Files.createDirectories(fullpath);
+                    } catch (IOException e) {
                         throw new IOException("Cannot create directory: " + fullpath);
                     }
                     continue;
                 }
 
-                fullpath = new File(explodeDir, filename);
+                fullpath = explodeDir.resolve(filename);
 
-                File newDir = fullpath.getParentFile();
+                Path newDir = fullpath.getParent();
 
-                if (!newDir.mkdirs()) {
+                try {
+                    Files.createDirectories(newDir);
+                } catch (IOException e) {
                     _utillogger.log(Level.FINE, "Cannot create directory {0}", newDir);
                 }
 
-                if (fullpath.delete()) {	// wipe-out pre-existing files
+                if (Files.exists(fullpath)) {	// wipe-out pre-existing files
+                    try {
+                        Files.delete(fullpath);
+                    } catch (IOException e) {
+                        // ignore
+                    }
                                     /*
                      * Report that a file is being overwritten.
                      */
                     if (_utillogger.isLoggable(Level.FINE)) {
-                        _utillogger.log(Level.FINE, "File {0} is being overwritten during expansion of {1}", new Object[]{fullpath.getAbsolutePath(), zipFile != null ? ("file " + zipFile.getAbsolutePath()) : "stream"});
+                        _utillogger.log(Level.FINE, "File {0} is being overwritten during expansion of {1}", new Object[]{fullpath.toAbsolutePath(), zipFile != null ? ("file " + zipFile.toAbsolutePath()) : "stream"});
                     }
                 }
 
-                File f = new File(explodeDir, filename);
+                Path f = explodeDir.resolve(filename);
 
-                if (f.isDirectory()) {
+                if (Files.isDirectory(f)) {
                     continue; // e.g. if we asked to write to a directory instead of a file...
                 }
 
@@ -193,12 +203,14 @@ public class ZipFile {
      * @exception ZipFileException if an error while extracting the jar
      */
     public static void extractJar(String jarEntryName, JarFile earFile,
-            File jarFile) throws ZipFileException {
+            Path jarFile) throws ZipFileException {
 
         try {
-            File parent = jarFile.getParentFile();
-            if (!parent.exists()) {
-                if (!parent.mkdirs()) {
+            Path parent = jarFile.getParent();
+            if (!Files.exists(parent)) {
+                try {
+                    Files.createDirectories(parent);
+                } catch (IOException e) {
                     throw new ZipFileException("Cannot create directory: " + parent);
                 }
             }
@@ -209,7 +221,7 @@ public class ZipFile {
                         + " not found in " + earFile.getName());
             }
 
-            Files.copy(earFile.getInputStream(jarEntry), jarFile.toPath());
+            Files.copy(earFile.getInputStream(jarEntry), jarFile);
         } catch (IOException e) {
             throw new ZipFileException(e);
         }
@@ -272,7 +284,7 @@ public class ZipFile {
      }
      */
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    private void ctor(InputStream inStream, File anExplodeDir) throws ZipFileException {
+    private void ctor(InputStream inStream, Path anExplodeDir) throws ZipFileException {
         insist(anExplodeDir != null);
         explodeDir = anExplodeDir;
 
@@ -298,33 +310,37 @@ public class ZipFile {
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////
-    private void checkZipFile(File zipFile) throws ZipFileException {
+    private void checkZipFile(Path zipFile) throws ZipFileException {
         insist(zipFile != null);
 
-        String zipFileName = zipFile.getPath();
+        String zipFileName = zipFile.toString();
 
-        insist(zipFile.exists(), "zipFile (" + zipFileName + ") doesn't exist");//NOI18N
-        insist(!zipFile.isDirectory(), "zipFile (" + zipFileName + ") is actually a directory!");//NOI18N
+        insist(Files.exists(zipFile), "zipFile (" + zipFileName + ") doesn't exist");//NOI18N
+        insist(!Files.isDirectory(zipFile), "zipFile (" + zipFileName + ") is actually a directory!");//NOI18N
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////
     private void checkExplodeDir() throws ZipFileException {
-        String explodeDirName = explodeDir.getPath();
+        String explodeDirName = explodeDir.toString();
 
         // just in case...
-        insist(explodeDir.mkdirs(), "Unable to create target directory: " + explodeDirName);
+        try {
+            Files.createDirectories(explodeDir);
+        } catch (IOException e) {
+            insist(false, "Unable to create target directory: " + explodeDirName);
+        }
 
-        insist(explodeDir.exists(), "Target Directory doesn't exist: " + explodeDirName);//NOI18N
-        insist(explodeDir.isDirectory(), "Target Directory isn't a directory: " + explodeDirName);//NOI18N
-        insist(explodeDir.canWrite(), "Can't write to Target Directory: " + explodeDirName);//NOI18N
+        insist(Files.exists(explodeDir), "Target Directory doesn't exist: " + explodeDirName);//NOI18N
+        insist(Files.isDirectory(explodeDir), "Target Directory isn't a directory: " + explodeDirName);//NOI18N
+        insist(Files.isWritable(explodeDir), "Can't write to Target Directory: " + explodeDirName);//NOI18N
     }
 
     /////////////////////////////////////////////////////////////////////////////////////////
-    private OutputStream getOutputStream(File f) throws ZipFileException {
+    private OutputStream getOutputStream(Path f) throws ZipFileException {
         try {
-            return Files.newOutputStream(f.toPath());
+            return Files.newOutputStream(f);
         } catch (NoSuchFileException e) {
-            throw new ZipFileException("filename: " + f.getPath() + "  " + e);
+            throw new ZipFileException("filename: " + f + "  " + e);
         } catch (IOException e) {
             throw new ZipFileException(e);
         }
@@ -349,12 +365,12 @@ public class ZipFile {
     }
     /////////////////////////////////////////////////////////////////////////////////////////
     private static final int BUFFER_SIZE = 0x10000; //64k
-    private File explodeDir = null;
+    private Path explodeDir = null;
     private ArrayList<String> files = null;
     private static final String specialDir = "META-INF/";//NOI18N
     private ZipInputStream zipStream = null;
     private static final Logger _utillogger = CULoggerInfo.getLogger();
-    private File zipFile = null;
+    private Path zipFile = null;
 }
 
 ////////////////  

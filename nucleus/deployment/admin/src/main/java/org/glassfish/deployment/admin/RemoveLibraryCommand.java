@@ -105,7 +105,7 @@ public class RemoveLibraryCommand implements AdminCommand, AdminCommandSecurity.
         final ActionReport report = context.getActionReport();
         final Logger logger = context.getLogger();
 
-        File libDir = env.getLibPath();
+        File libDir = env.getLibPath().toFile();
 
         if (type.equals("ext")) {
             libDir = new File(libDir, "ext");

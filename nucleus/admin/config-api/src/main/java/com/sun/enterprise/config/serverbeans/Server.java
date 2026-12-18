@@ -56,6 +56,8 @@ import com.sun.enterprise.util.LocalStringManagerImpl;
 import com.sun.enterprise.util.io.FileUtils;
 import com.sun.enterprise.util.net.NetUtils;
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.glassfish.api.Param;
 import org.glassfish.api.admin.AdminCommandContext;
 import org.glassfish.config.support.*;
@@ -620,16 +622,24 @@ public interface Server extends ConfigBeanProxy, PropertyBag, Named, SystemPrope
                 }
 
                 final String instanceName = instance.getName();
-                File configConfigDir = new File(env.getConfigDirPath(), ourCluster.getConfigRef());
-                File docroot = new File(configConfigDir, "docroot");
-                if (!docroot.exists() && !docroot.mkdirs()) { 
-                    throw new TransactionFailure(localStrings.getLocalString(
-                            "noMkdir", "Cannot create configuration specific directory {0}", "docroot"));
+                Path configConfigDir = env.getConfigDirPath().resolve(ourCluster.getConfigRef());
+                Path docroot = configConfigDir.resolve("docroot");
+                if (!Files.exists(docroot)) {
+                    try {
+                        Files.createDirectories(docroot);
+                    } catch (IOException e) {
+                        throw new TransactionFailure(localStrings.getLocalString(
+                                "noMkdir", "Cannot create configuration specific directory {0}", "docroot"));
+                    }
                 }
-                File lib = new File(configConfigDir, "lib/ext");
-                if (!lib.exists() && !lib.mkdirs()) { 
-                    throw new TransactionFailure(localStrings.getLocalString(
-                            "noMkdir", "Cannot create configuration specific directory {0}", "lib/ext"));
+                Path lib = configConfigDir.resolve("lib/ext");
+                if (!Files.exists(lib)) {
+                    try {
+                        Files.createDirectories(lib);
+                    } catch (IOException e) {
+                        throw new TransactionFailure(localStrings.getLocalString(
+                                "noMkdir", "Cannot create configuration specific directory {0}", "lib/ext"));
+                    }
                 }
 
                 Cluster c = tx.enroll(ourCluster);
@@ -672,16 +682,24 @@ public interface Server extends ConfigBeanProxy, PropertyBag, Named, SystemPrope
                             "noSuchConfig", "Configuration {0} does not exist.", configRef));
                 }
                 ourConfig = specifiedConfig;
-                File configConfigDir = new File(env.getConfigDirPath(), specifiedConfig.getName());
-                File docroot = new File(configConfigDir, "docroot");
-                if (!docroot.exists() && !docroot.mkdirs()) { 
-                    throw new TransactionFailure(localStrings.getLocalString(
-                            "noMkdir", "Cannot create configuration specific directory {0}", "docroot"));
+                Path configConfigDir = env.getConfigDirPath().resolve(specifiedConfig.getName());
+                Path docroot = configConfigDir.resolve("docroot");
+                if (!Files.exists(docroot)) {
+                    try {
+                        Files.createDirectories(docroot);
+                    } catch (IOException e) {
+                        throw new TransactionFailure(localStrings.getLocalString(
+                                "noMkdir", "Cannot create configuration specific directory {0}", "docroot"));
+                    }
                 }
-                File lib = new File(configConfigDir, "lib/ext");
-                if (!lib.exists() && !lib.mkdirs()) { 
-                    throw new TransactionFailure(localStrings.getLocalString(
-                            "noMkdir", "Cannot create configuration specific directory {0}", "lib/ext"));
+                Path lib = configConfigDir.resolve("lib/ext");
+                if (!Files.exists(lib)) {
+                    try {
+                        Files.createDirectories(lib);
+                    } catch (IOException e) {
+                        throw new TransactionFailure(localStrings.getLocalString(
+                                "noMkdir", "Cannot create configuration specific directory {0}", "lib/ext"));
+                    }
                 }
              }
 
@@ -883,8 +901,8 @@ public interface Server extends ConfigBeanProxy, PropertyBag, Named, SystemPrope
                 
                 try {
                     if (config != null) {
-                        File configConfigDir = new File(env.getConfigDirPath(), config.getName());
-                        FileUtils.whack(configConfigDir);
+                        Path configConfigDir = env.getConfigDirPath().resolve(config.getName());
+                        FileUtils.whack(configConfigDir.toFile());
                     }
                 }
                 catch (Exception e) {
